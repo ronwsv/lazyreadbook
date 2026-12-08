@@ -1,7 +1,8 @@
 # Lazy - Book
 
 App web que lê PDFs e TXTs em voz alta (TTS) com grifo sincronizado palavra a palavra.
-Front-end **SvelteKit** (SPA estático) + **Firebase** (Auth, Firestore, Storage). Ver [PRD.md](PRD.md).
+Front-end **SvelteKit** (SPA estático) + **Firebase** (Auth, Firestore). Os arquivos ficam
+no navegador via IndexedDB (sem Cloud Storage; ver [PRD.md](PRD.md)).
 
 ## Rodar localmente
 
@@ -26,7 +27,7 @@ Front-end **SvelteKit** (SPA estático) + **Firebase** (Auth, Firestore, Storage
 ## Firebase
 
 - `firebase.json` — Hosting (SPA, `public: build`), regras e emuladores.
-- `firestore.rules` / `storage.rules` — acesso restrito ao dono (`ownerId == auth.uid`).
+- `firestore.rules` — acesso restrito ao dono (`ownerId == auth.uid`).
 - `firestore.indexes.json` — índice composto para listar livros por data.
 - Emuladores locais: `firebase emulators:start` (Auth, Firestore, Storage).
 - Deploy: `npm run build && firebase deploy`.
@@ -36,7 +37,8 @@ Front-end **SvelteKit** (SPA estático) + **Firebase** (Auth, Firestore, Storage
 ```
 src/
   lib/
-    firebase/   config, auth, storage, firestore
+    firebase/   config, auth, firestore
+    files.ts    arquivos no navegador (IndexedDB) + criação da ficha
     stores/     user (estado de auth global)
     components/ FileUploader, BookCard, Reader
     types.ts

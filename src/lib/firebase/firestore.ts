@@ -11,6 +11,7 @@ import {
 	serverTimestamp
 } from 'firebase/firestore';
 import { db } from './config';
+import { deleteFile } from '#lib/files';
 import type { Book } from '#lib/types';
 
 /** Livros do usuário, mais recentes primeiro. Exige o índice composto em firestore.indexes.json. */
@@ -31,6 +32,7 @@ export async function getBook(id: string): Promise<Book | null> {
 
 export async function deleteBook(id: string): Promise<void> {
 	await deleteDoc(doc(db, 'books', id));
+	await deleteFile(id);
 }
 
 /** Salva a posição de leitura em books/{bookId}/progress/{uid}. */

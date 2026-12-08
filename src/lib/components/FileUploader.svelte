@@ -2,7 +2,7 @@
 	import { get } from 'svelte/store';
 	import { goto } from '$app/navigation';
 	import { currentUser } from '#lib/stores/user';
-	import { uploadBook } from '#lib/firebase/storage';
+	import { uploadBook } from '#lib/files';
 
 	let uploading = $state(false);
 	let error = $state('');
