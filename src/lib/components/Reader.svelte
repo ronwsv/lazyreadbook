@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Book } from '#lib/types';
 	import { getFile } from '#lib/files';
-	import { extractText, buildParagraphs, type Paragraph } from '#lib/extract';
+	import { extractText, buildChunks, type Chunk, type Word } from '#lib/extract';
 	import { getProgress, saveProgress } from '#lib/firebase/firestore';
 	import { currentUser } from '#lib/stores/user';
 
@@ -9,8 +9,8 @@
 
 	let loading = $state(true);
 	let error = $state('');
-	let paragraphs = $state<Paragraph[]>([]);
-	let paraIndex = $state(0);
+	let chunks = $state<Chunk[]>([]);
+	let segIndex = $state(0);
 	let currentGlobal = $state(-1);
 	let playing = $state(false);
 	let rate = $state(1);
@@ -18,8 +18,19 @@
 
 	const uid = $derived($currentUser?.uid ?? '');
 	const totalWords = $derived(
-		paragraphs.length ? paragraphs[paragraphs.length - 1].words.at(-1)!.global + 1 : 0
+		chunks.length ? chunks[chunks.length - 1].words.at(-1)!.global + 1 : 0
 	);
+
+	// reagrupa as frases no parágrafo de origem, só para exibição
+	const paragraphs = $derived.by(() => {
+		const g: { paraId: number; words: Word[] }[] = [];
+		for (const c of chunks) {
+			const last = g.at(-1);
+			if (last && last.paraId === c.paraId) last.words.push(...c.words);
+			else g.push({ paraId: c.paraId, words: [...c.words] });
+		}
+		return g;
+	});
 
 	// --- vozes (pt-BR quando houver) ---
 	let voices = $state<SpeechSynthesisVoice[]>([]);
@@ -57,17 +68,17 @@
 					loading = false;
 					return;
 				}
-				const ps = buildParagraphs(await extractText(blob, book.mimeType));
+				const cs = buildChunks(await extractText(blob, book.mimeType));
 				if (!alive) return;
-				if (!ps.length) {
+				if (!cs.length) {
 					error = 'Não foi possível extrair texto — o PDF pode ser digitalizado (imagem). OCR virá na Fase 2.';
 					loading = false;
 					return;
 				}
-				paragraphs = ps;
+				chunks = cs;
 				const prog = uid ? await getProgress(book.id, uid) : null;
 				if (alive && prog) {
-					paraIndex = Math.min(prog.paragraphIndex, ps.length - 1);
+					segIndex = Math.min(prog.paragraphIndex, cs.length - 1);
 					currentGlobal = prog.wordIndex;
 				}
 				loading = false;
@@ -96,20 +107,20 @@
 	let token = 0;
 
 	function speakCurrent() {
-		if (paraIndex >= paragraphs.length) {
+		if (segIndex >= chunks.length) {
 			playing = false;
 			return;
 		}
 		const myToken = ++token;
-		const para = paragraphs[paraIndex];
-		const u = new SpeechSynthesisUtterance(para.text);
+		const seg = chunks[segIndex];
+		const u = new SpeechSynthesisUtterance(seg.text);
 		u.lang = voice?.lang ?? 'pt-BR';
 		u.rate = rate;
 		if (voice) u.voice = voice;
 		u.onboundary = (e) => {
 			if (e.name && e.name !== 'word') return;
-			let g = para.firstGlobal;
-			for (const w of para.words) {
+			let g = seg.firstGlobal;
+			for (const w of seg.words) {
 				if (w.start <= e.charIndex) g = w.global;
 				else break;
 			}
@@ -117,17 +128,17 @@
 		};
 		u.onend = () => {
 			if (myToken !== token) return; // foi cancelada
-			if (uid) saveProgress(book.id, uid, currentGlobal, paraIndex).catch(() => {});
-			paraIndex++;
+			if (uid) saveProgress(book.id, uid, currentGlobal, segIndex).catch(() => {});
+			segIndex++;
 			if (playing) speakCurrent();
 		};
 		speechSynthesis.speak(u);
 	}
 
 	function play() {
-		if (!paragraphs.length) return;
-		if (paraIndex >= paragraphs.length) {
-			paraIndex = 0;
+		if (!chunks.length) return;
+		if (segIndex >= chunks.length) {
+			segIndex = 0;
 			currentGlobal = -1;
 		}
 		playing = true;
@@ -144,7 +155,7 @@
 		token++;
 		playing = false;
 		speechSynthesis.cancel();
-		paraIndex = 0;
+		segIndex = 0;
 		currentGlobal = -1;
 		if (uid) saveProgress(book.id, uid, 0, 0).catch(() => {});
 	}
@@ -189,7 +200,7 @@
 		<p class="error">{error}</p>
 	{:else}
 		<div class="text" bind:this={container}>
-			{#each paragraphs as p (p.firstGlobal)}
+			{#each paragraphs as p (p.paraId)}
 				<p>
 					{#each p.words as w (w.global)}<span class:cur={w.global === currentGlobal}
 							>{w.text}</span
