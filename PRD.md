@@ -116,11 +116,13 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 | --- | --- | --- |
 | `ownerId` | string | `uid` do dono; base das regras de segurança |
 | `title` | string | Nome do arquivo sem extensão |
-| `originalFileUrl` | string | URL do arquivo no Cloud Storage |
-| `status` | string | `processing` → `ready` (ou `error`) |
+| `status` | string | `ready` na Fase 1 (leitura no navegador); `processing` → `ready`/`error` na Fase 2 |
 | `mimeType` | string | `application/pdf` ou `text/plain` |
 | `fileSize` | number | Tamanho em bytes |
+| `contentHash` | string | SHA-256 do conteúdo; chave de deduplicação (ver §16) |
 | `createdAt` | timestamp | Data de envio (`serverTimestamp`) |
+
+> **Armazenamento do arquivo:** na Fase 1 o conteúdo (PDF/TXT) fica no **navegador via IndexedDB** — o Cloud Storage do Firebase passou a exigir o plano Blaze (cartão), então ficou fora. Na Fase 2, o upload vai para o **worker self-hospedado**, que guarda o arquivo e os artefatos gerados (áudio + alinhamento).
 
 **Subcoleção `books/{bookId}/progress/{uid}`** — posição de leitura: `wordIndex`, `paragraphIndex`, `updatedAt`.
 
@@ -149,7 +151,7 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 | Fase | Foco | Entregas | Custo |
 | --- | --- | --- | --- |
 | **1 — MVP** | Validar a experiência | Login, upload, biblioteca, leitor com TTS e grifo no navegador, progresso salvo | Spark ($0) |
-| **2 — Qualidade de voz** | Narração natural e grifo preciso | Worker open source (Piper + aeneas): áudio natural PT-BR + timepoints por palavra, grifo preciso, áudio reutilizável | Spark + worker self-host ($0) |
+| **2 — Qualidade de voz** | Narração natural e grifo preciso | Worker open source (Piper + aeneas): áudio natural PT-BR + timepoints por palavra, grifo preciso; **dedup por hash** e **processamento por capítulo** (streaming) — ver §16 | Spark + worker self-host ($0) |
 | **3 — Extras** | Ampliar o alcance | Tradução (LibreTranslate), download de áudio offline, OCR de PDF escaneado (Tesseract), melhorias mobile | Spark + worker ($0) |
 
 ## 12. Riscos e mitigações
@@ -201,3 +203,34 @@ O projeto **Rbot** já tem um extrator de documentos em Python (`app/rag/documen
 **Não serve para o MVP (Fase 1):** é código Python server-side; o MVP extrai no navegador com `pdf.js`. O reaproveitamento é da Fase 2 em diante.
 
 **A validar:** se o `pypdf` preserva a ordem de leitura em PDFs de 2+ colunas (layout acadêmico); nesses casos o texto pode sair embaralhado e o OCR às vezes acerta melhor — testar com um PDF real de 2 colunas.
+
+## 16. Processamento do livro: deduplicação e streaming por capítulo (Fase 2)
+
+Desenho do pipeline do worker. **Só se aplica à Fase 2**: na Fase 1 não há processamento pesado para cachear (o texto é extraído no navegador na hora e a voz é ao vivo, nada é gerado nem armazenado). Vale quando o worker passar a gerar **áudio Piper + alinhamento**, que são caros e lentos.
+
+### 16.1 Deduplicação por hash de conteúdo
+
+No upload, calcula-se o **SHA-256** do arquivo (`contentHash`, já gravado na ficha desde a Fase 1). Antes de processar, o worker consulta se já existe artefato (áudio + timepoints) para aquele hash:
+
+- **Existe:** reaproveita — a nova ficha aponta para o mesmo artefato. Zero reprocessamento.
+- **Não existe:** processa uma vez e guarda o artefato indexado pelo hash.
+
+**Regra de segurança (não é biblioteca pública):** o usuário só recebe o artefato em cache se tiver enviado um arquivo **idêntico** (o upload prova a posse). Nunca se expõe conteúdo de um usuário a quem não possui o arquivo. Isso evita dois problemas:
+
+- **Direito autoral:** distribuir obra protegida a terceiros é ilegal; dedup silencioso por hash não distribui — só evita refazer trabalho para quem já tem o arquivo.
+- **Privacidade:** muitos uploads são documentos pessoais (contratos, apostilas), não livros publicados. Nada de catálogo navegável nem busca entre livros de outros usuários.
+
+**Modelo de dados (Fase 2):** coleção `artifacts/{contentHash}` com o áudio, os timepoints e o status de processamento; a ficha em `books/{bookId}` passa a referenciar `contentHash`. O artefato é desacoplado do dono — vários `books` de usuários diferentes podem apontar para o mesmo `artifact`.
+
+### 16.2 Processamento por capítulo (streaming)
+
+Em vez de processar o livro inteiro antes de liberar, o worker divide em capítulos e entrega o **primeiro assim que fica pronto**, processando o resto de forma assíncrona:
+
+1. **Segmentar** o livro em capítulos: usar o *outline*/marcadores do PDF (`pdf.js getOutline()` ou `pypdf`); sem marcadores, heurística de títulos (linhas curtas em maiúsculas / "Capítulo N" / quebras de página).
+2. **Fila:** cada capítulo vira uma tarefa; processa em ordem (capítulo 1 primeiro).
+3. **Status por capítulo:** subcoleção `artifacts/{contentHash}/chapters/{n}` com `status` (`queued`/`processing`/`ready`/`error`) e os ponteiros de áudio + timepoints. O app escuta via `onSnapshot` e libera cada capítulo assim que vira `ready`.
+4. **UX:** a pessoa começa a ouvir o capítulo 1 enquanto os demais ainda processam; a barra de progresso mostra quais capítulos já estão prontos.
+
+**Benefício:** tempo até o primeiro play cai de "o livro inteiro" para "um capítulo". Combina com a dedup — um capítulo já processado (mesmo hash) nem entra na fila.
+
+**A validar:** qualidade da detecção de capítulos em PDFs sem *outline* (a heurística de títulos erra em layouts livres); custo de guardar áudio por capítulo vs. por livro; granularidade do grifo ao pular entre capítulos.

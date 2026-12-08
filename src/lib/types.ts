@@ -9,5 +9,6 @@ export interface Book {
 	status: BookStatus;
 	mimeType: string;
 	fileSize: number;
+	contentHash: string;
 	createdAt: Timestamp | null;
 }

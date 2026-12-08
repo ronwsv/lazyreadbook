@@ -34,6 +34,12 @@ export const getFile = (bookId: string) =>
 export const deleteFile = (bookId: string) =>
 	tx<undefined>('readwrite', (s) => s.delete(bookId));
 
+/** SHA-256 do conteúdo, em hex. Habilita dedup futuro (Fase 2): mesmo hash = mesmo arquivo. */
+async function sha256(file: File): Promise<string> {
+	const buf = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+	return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** Salva o arquivo no navegador e cria a ficha do livro no Firestore. Retorna o bookId. */
 export async function uploadBook(user: User, file: File): Promise<string> {
 	const bookId = crypto.randomUUID();
@@ -44,6 +50,7 @@ export async function uploadBook(user: User, file: File): Promise<string> {
 		status: 'ready',
 		mimeType: file.type,
 		fileSize: file.size,
+		contentHash: await sha256(file),
 		createdAt: serverTimestamp()
 	});
 	return bookId;
