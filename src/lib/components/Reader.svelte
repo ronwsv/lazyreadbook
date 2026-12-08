@@ -29,7 +29,10 @@
 	function loadVoices() {
 		const all = speechSynthesis.getVoices();
 		const pt = all.filter((v) => v.lang.toLowerCase().startsWith('pt'));
-		voices = pt.length ? pt : all;
+		const list = pt.length ? pt : all;
+		// vozes neurais (Edge: "Natural"/"Online") soam muito melhor — ficam no topo.
+		list.sort((a, b) => Number(/natural|online/i.test(b.name)) - Number(/natural|online/i.test(a.name)));
+		voices = list;
 		if (!voiceURI && voices[0]) voiceURI = voices[0].voiceURI;
 	}
 
