@@ -234,3 +234,23 @@ Em vez de processar o livro inteiro antes de liberar, o worker divide em capítu
 **Benefício:** tempo até o primeiro play cai de "o livro inteiro" para "um capítulo". Combina com a dedup — um capítulo já processado (mesmo hash) nem entra na fila.
 
 **A validar:** qualidade da detecção de capítulos em PDFs sem *outline* (a heurística de títulos erra em layouts livres); custo de guardar áudio por capítulo vs. por livro; granularidade do grifo ao pular entre capítulos.
+
+### 16.3 Limpeza de cabeçalhos/rodapés repetidos e marcação de página
+
+**Problema:** PDFs trazem cabeçalho/rodapé repetidos em toda página (nome da obra, título do capítulo, autor). Lidos em voz alta, viram ruído constante — a cada página o leitor repete "Nome do Livro — Capítulo 3". O usuário quer **pular esse texto repetido** e, no máximo, ouvir o **número da página** para se localizar.
+
+**Detecção (heurística por posição + repetição):** o `pdf.js getTextContent()` dá cada trecho com sua posição (`transform` → coordenada Y). A ideia:
+
+1. Para cada página, isolar as linhas na **faixa de topo e de rodapé** (ex.: 8% superiores/inferiores da altura).
+2. Normalizar essas linhas (minúsculas, sem números/espaços) e contar em quantas páginas cada uma aparece **na mesma faixa**.
+3. Linha que se repete em **≥ ~60% das páginas** = cabeçalho/rodapé → **remove** do texto a ser narrado.
+4. **Número de página:** trecho só-numérico (ou "Página N") na faixa de rodapé/topo que **incrementa** entre páginas → não é ruído; é tratado à parte (ver abaixo). Por variar a cada página, ele **não** é pego pela regra de repetição.
+
+**Marcação de página (opcional, configurável):** em vez do cabeçalho, inserir um marcador falado discreto no limite de página — ex.: uma pausa + "página 12". Deve ser **ligável/desligável** (e talvez só a cada N páginas), porque ouvir "página X" o tempo todo também cansa. O número vem do índice da página no PDF, não do texto extraído.
+
+**Riscos / cuidados:**
+- **Falso positivo:** um título de seção legítimo que se repete (ou epígrafe recorrente) pode ser removido por engano. Manter o limiar conservador e a faixa estreita; permitir desligar a limpeza.
+- **Layout livre:** PDFs sem margens consistentes (revistas, diagramação solta) confundem a detecção por faixa — nesses casos, não remover nada é mais seguro que remover conteúdo real.
+- **TXT não tem páginas** — o recurso vale só para PDF.
+
+**Onde:** versão leve possível já na **Fase 1** (o `pdf.js` no navegador expõe as posições que hoje descartamos em `extract.ts`); versão robusta na **Fase 2** (worker com `pypdf`, comparando páginas com mais contexto). Em ambos, entra **antes** do `buildChunks()` — limpa o texto cru, depois segmenta em frases.
