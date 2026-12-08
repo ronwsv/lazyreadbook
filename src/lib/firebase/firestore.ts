@@ -1,0 +1,48 @@
+import {
+	collection,
+	query,
+	where,
+	orderBy,
+	getDocs,
+	doc,
+	getDoc,
+	deleteDoc,
+	setDoc,
+	serverTimestamp
+} from 'firebase/firestore';
+import { db } from './config';
+import type { Book } from '#lib/types';
+
+/** Livros do usuário, mais recentes primeiro. Exige o índice composto em firestore.indexes.json. */
+export async function listBooks(uid: string): Promise<Book[]> {
+	const q = query(
+		collection(db, 'books'),
+		where('ownerId', '==', uid),
+		orderBy('createdAt', 'desc')
+	);
+	const snap = await getDocs(q);
+	return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Book);
+}
+
+export async function getBook(id: string): Promise<Book | null> {
+	const snap = await getDoc(doc(db, 'books', id));
+	return snap.exists() ? ({ id: snap.id, ...snap.data() } as Book) : null;
+}
+
+export async function deleteBook(id: string): Promise<void> {
+	await deleteDoc(doc(db, 'books', id));
+}
+
+/** Salva a posição de leitura em books/{bookId}/progress/{uid}. */
+export async function saveProgress(
+	bookId: string,
+	uid: string,
+	wordIndex: number,
+	paragraphIndex: number
+): Promise<void> {
+	await setDoc(doc(db, 'books', bookId, 'progress', uid), {
+		wordIndex,
+		paragraphIndex,
+		updatedAt: serverTimestamp()
+	});
+}
