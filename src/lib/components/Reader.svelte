@@ -28,10 +28,12 @@
 
 	function loadVoices() {
 		const all = speechSynthesis.getVoices();
-		const pt = all.filter((v) => v.lang.toLowerCase().startsWith('pt'));
-		const list = pt.length ? pt : all;
-		// vozes neurais (Edge: "Natural"/"Online") soam muito melhor — ficam no topo.
-		list.sort((a, b) => Number(/natural|online/i.test(b.name)) - Number(/natural|online/i.test(a.name)));
+		const wanted = all.filter((v) => /^(pt|en)/i.test(v.lang));
+		const list = wanted.length ? wanted : all;
+		// ordena: neural (Edge "Natural"/"Online") primeiro, e pt-BR antes de inglês.
+		const rank = (v: SpeechSynthesisVoice) =>
+			(/natural|online/i.test(v.name) ? 2 : 0) + (v.lang.toLowerCase().startsWith('pt') ? 1 : 0);
+		list.sort((a, b) => rank(b) - rank(a));
 		voices = list;
 		if (!voiceURI && voices[0]) voiceURI = voices[0].voiceURI;
 	}
@@ -101,7 +103,7 @@
 		const myToken = ++token;
 		const para = paragraphs[paraIndex];
 		const u = new SpeechSynthesisUtterance(para.text);
-		u.lang = 'pt-BR';
+		u.lang = voice?.lang ?? 'pt-BR';
 		u.rate = rate;
 		if (voice) u.voice = voice;
 		u.onboundary = (e) => {
