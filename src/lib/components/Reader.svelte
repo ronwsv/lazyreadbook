@@ -1,25 +1,258 @@
 <script lang="ts">
 	import type { Book } from '#lib/types';
+	import { getFile } from '#lib/files';
+	import { extractText, buildParagraphs, type Paragraph } from '#lib/extract';
+	import { getProgress, saveProgress } from '#lib/firebase/firestore';
+	import { currentUser } from '#lib/stores/user';
 
 	let { book }: { book: Book } = $props();
 
-	// TODO Fase 1: extrair texto com pdf.js, narrar com a Web Speech API
-	// (speechSynthesis) e grifar a palavra corrente pelo evento `boundary`.
-	// TODO Fase 1: salvar/retomar progresso com saveProgress() de #lib/firebase/firestore.
+	let loading = $state(true);
+	let error = $state('');
+	let paragraphs = $state<Paragraph[]>([]);
+	let paraIndex = $state(0);
+	let currentGlobal = $state(-1);
+	let playing = $state(false);
+	let rate = $state(1);
+	let container = $state<HTMLElement>();
+
+	const uid = $derived($currentUser?.uid ?? '');
+	const totalWords = $derived(
+		paragraphs.length ? paragraphs[paragraphs.length - 1].words.at(-1)!.global + 1 : 0
+	);
+
+	// --- vozes (pt-BR quando houver) ---
+	let voices = $state<SpeechSynthesisVoice[]>([]);
+	let voiceURI = $state('');
+	const voice = $derived(voices.find((v) => v.voiceURI === voiceURI) ?? null);
+
+	function loadVoices() {
+		const all = speechSynthesis.getVoices();
+		const pt = all.filter((v) => v.lang.toLowerCase().startsWith('pt'));
+		voices = pt.length ? pt : all;
+		if (!voiceURI && voices[0]) voiceURI = voices[0].voiceURI;
+	}
+
+	$effect(() => {
+		loadVoices();
+		speechSynthesis.addEventListener('voiceschanged', loadVoices);
+		return () => speechSynthesis.removeEventListener('voiceschanged', loadVoices);
+	});
+
+	// --- carrega o arquivo, extrai texto e retoma o progresso ---
+	$effect(() => {
+		let alive = true;
+		loading = true;
+		error = '';
+		(async () => {
+			try {
+				const blob = await getFile(book.id);
+				if (!blob) {
+					error = 'Este arquivo não está neste dispositivo (foi enviado em outro).';
+					loading = false;
+					return;
+				}
+				const ps = buildParagraphs(await extractText(blob, book.mimeType));
+				if (!alive) return;
+				if (!ps.length) {
+					error = 'Não foi possível extrair texto — o PDF pode ser digitalizado (imagem). OCR virá na Fase 2.';
+					loading = false;
+					return;
+				}
+				paragraphs = ps;
+				const prog = uid ? await getProgress(book.id, uid) : null;
+				if (alive && prog) {
+					paraIndex = Math.min(prog.paragraphIndex, ps.length - 1);
+					currentGlobal = prog.wordIndex;
+				}
+				loading = false;
+			} catch (e) {
+				console.error(e);
+				if (alive) {
+					error = 'Falha ao abrir o arquivo.';
+					loading = false;
+				}
+			}
+		})();
+		return () => {
+			alive = false;
+			speechSynthesis.cancel();
+		};
+	});
+
+	// rola a palavra corrente para o centro
+	$effect(() => {
+		currentGlobal;
+		container?.querySelector('.cur')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	});
+
+	// --- narração ---
+	// token invalida o onend de utterances canceladas (cancel também dispara onend).
+	let token = 0;
+
+	function speakCurrent() {
+		if (paraIndex >= paragraphs.length) {
+			playing = false;
+			return;
+		}
+		const myToken = ++token;
+		const para = paragraphs[paraIndex];
+		const u = new SpeechSynthesisUtterance(para.text);
+		u.lang = 'pt-BR';
+		u.rate = rate;
+		if (voice) u.voice = voice;
+		u.onboundary = (e) => {
+			if (e.name && e.name !== 'word') return;
+			let g = para.firstGlobal;
+			for (const w of para.words) {
+				if (w.start <= e.charIndex) g = w.global;
+				else break;
+			}
+			currentGlobal = g;
+		};
+		u.onend = () => {
+			if (myToken !== token) return; // foi cancelada
+			if (uid) saveProgress(book.id, uid, currentGlobal, paraIndex).catch(() => {});
+			paraIndex++;
+			if (playing) speakCurrent();
+		};
+		speechSynthesis.speak(u);
+	}
+
+	function play() {
+		if (!paragraphs.length) return;
+		if (paraIndex >= paragraphs.length) {
+			paraIndex = 0;
+			currentGlobal = -1;
+		}
+		playing = true;
+		if (speechSynthesis.paused && speechSynthesis.speaking) speechSynthesis.resume();
+		else speakCurrent();
+	}
+
+	function pause() {
+		playing = false;
+		speechSynthesis.pause();
+	}
+
+	function stop() {
+		token++;
+		playing = false;
+		speechSynthesis.cancel();
+		paraIndex = 0;
+		currentGlobal = -1;
+		if (uid) saveProgress(book.id, uid, 0, 0).catch(() => {});
+	}
 </script>
 
 <article class="reader">
-	<h1>{book.title}</h1>
-	<p class="todo">Leitor (TTS + grifo sincronizado) — a implementar na Fase 1.</p>
+	<header>
+		<h1>{book.title}</h1>
+		<div class="controls">
+			{#if playing}
+				<button onclick={pause}>⏸ Pausar</button>
+			{:else}
+				<button onclick={play} disabled={loading || !!error}>▶ Ler</button>
+			{/if}
+			<button onclick={stop} disabled={loading || !!error}>⏹ Parar</button>
+
+			<label>
+				Velocidade {rate.toFixed(1)}×
+				<input type="range" min="0.5" max="2" step="0.1" bind:value={rate} />
+			</label>
+
+			{#if voices.length > 1}
+				<label>
+					Voz
+					<select bind:value={voiceURI}>
+						{#each voices as v (v.voiceURI)}
+							<option value={v.voiceURI}>{v.name} ({v.lang})</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
+
+			{#if totalWords}
+				<span class="pos">{Math.max(0, currentGlobal + 1)} / {totalWords}</span>
+			{/if}
+		</div>
+	</header>
+
+	{#if loading}
+		<p class="muted">Extraindo texto…</p>
+	{:else if error}
+		<p class="error">{error}</p>
+	{:else}
+		<div class="text" bind:this={container}>
+			{#each paragraphs as p (p.firstGlobal)}
+				<p>
+					{#each p.words as w (w.global)}<span class:cur={w.global === currentGlobal}
+							>{w.text}</span
+						>{' '}{/each}
+				</p>
+			{/each}
+		</div>
+	{/if}
 </article>
 
 <style>
 	.reader {
-		max-width: 48rem;
+		max-width: 44rem;
 		margin: 0 auto;
 	}
-	.todo {
+	header {
+		position: sticky;
+		top: 0;
+		background: var(--bg, #fff);
+		padding: 0.5rem 0 1rem;
+		border-bottom: 1px solid #eee;
+	}
+	.controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.controls button {
+		padding: 0.4rem 0.9rem;
+		border: 0;
+		border-radius: 6px;
+		background: #ff6b35;
+		color: #fff;
+		cursor: pointer;
+	}
+	.controls button:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+	label {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.85rem;
+	}
+	.pos {
+		font-variant-numeric: tabular-nums;
 		opacity: 0.6;
-		font-style: italic;
+		font-size: 0.85rem;
+	}
+	.text {
+		font-size: 1.25rem;
+		line-height: 2;
+		padding: 1.5rem 0 4rem;
+	}
+	.text p {
+		margin: 0 0 1.2rem;
+	}
+	.cur {
+		background: #ffe08a;
+		border-radius: 3px;
+		box-shadow: 0 0 0 2px #ffe08a;
+	}
+	.muted {
+		opacity: 0.6;
+	}
+	.error {
+		color: #c0392b;
 	}
 </style>

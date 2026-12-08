@@ -48,3 +48,14 @@ export async function saveProgress(
 		updatedAt: serverTimestamp()
 	});
 }
+
+/** Lê a posição salva (null se nunca leu). */
+export async function getProgress(
+	bookId: string,
+	uid: string
+): Promise<{ wordIndex: number; paragraphIndex: number } | null> {
+	const snap = await getDoc(doc(db, 'books', bookId, 'progress', uid));
+	if (!snap.exists()) return null;
+	const d = snap.data();
+	return { wordIndex: d.wordIndex ?? 0, paragraphIndex: d.paragraphIndex ?? 0 };
+}
