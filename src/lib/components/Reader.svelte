@@ -12,8 +12,9 @@
 	} from '#lib/extract';
 	import { getProgress, saveProgress, saveHeaders } from '#lib/firebase/firestore';
 	import { currentUser } from '#lib/stores/user';
-	import { loadKokoro, synthesize, wordBounds, KOKORO_VOICES } from '#lib/kokoro';
+	import { loadKokoro, synthesize, wordBounds } from '#lib/kokoro';
 	import { loadPrefs, savePrefs } from '#lib/prefs';
+	import { listVoices } from '#lib/voices';
 
 	let { book }: { book: Book } = $props();
 
@@ -77,13 +78,7 @@
 	const voice = $derived(voices.find((v) => v.voiceURI === voiceURI) ?? null);
 
 	function loadVoices() {
-		const all = speechSynthesis.getVoices();
-		const wanted = all.filter((v) => /^(pt|en)/i.test(v.lang));
-		const list = wanted.length ? wanted : all;
-		// ordena: neural (Edge "Natural"/"Online") primeiro, e pt-BR antes de inglês.
-		const rank = (v: SpeechSynthesisVoice) =>
-			(/natural|online/i.test(v.name) ? 2 : 0) + (v.lang.toLowerCase().startsWith('pt') ? 1 : 0);
-		list.sort((a, b) => rank(b) - rank(a));
+		const list = listVoices();
 		voices = list;
 		// se a voz salva/atual não existe neste dispositivo, usa a primeira disponível.
 		// lê o local `list`, não o estado `voices` (evita o effect reler o que escreve → loop)
@@ -258,18 +253,6 @@
 		saveHeaders(book.id, candidates.filter((c) => skip[c.key]).map((c) => c.key)).catch(() => {});
 	}
 
-	// troca de motor ou de voz Kokoro reinicia a narração (configs antigas em buffer)
-	function onEngineChange() {
-		stop();
-	}
-	function onKokoroVoiceChange() {
-		nextGen = null;
-		if (playing) {
-			stop();
-			play();
-		}
-	}
-
 	// --- motor Kokoro ---
 	function kkStop() {
 		audioEl?.pause();
@@ -371,33 +354,7 @@
 				<input type="range" min="0.5" max="2" step="0.1" bind:value={rate} />
 			</label>
 
-			<label>
-				Motor
-				<select bind:value={engine} onchange={onEngineChange}>
-					<option value="webspeech">Navegador (rápido)</option>
-					<option value="kokoro">Kokoro (inglês, voz natural)</option>
-				</select>
-			</label>
-
-			{#if engine === 'kokoro'}
-				<label>
-					Voz
-					<select bind:value={kokoroVoice} onchange={onKokoroVoiceChange}>
-						{#each KOKORO_VOICES as v (v.id)}
-							<option value={v.id}>{v.label}</option>
-						{/each}
-					</select>
-				</label>
-			{:else if voices.length > 1}
-				<label>
-					Voz
-					<select bind:value={voiceURI}>
-						{#each voices as v (v.voiceURI)}
-							<option value={v.voiceURI}>{v.name} ({v.lang})</option>
-						{/each}
-					</select>
-				</label>
-			{/if}
+			<span class="pos">🔊 {engine === 'kokoro' ? 'Kokoro' : (voice?.name ?? 'voz padrão')}</span>
 
 			{#if modelLoading}
 				<span class="pos">Carregando voz… {Math.round(modelProgress * 100)}%</span>
