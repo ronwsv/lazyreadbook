@@ -1,21 +1,12 @@
 <script lang="ts">
 	import type { Book } from '#lib/types';
+	import { bookCover } from '#lib/cover';
 
 	let { book }: { book: Book } = $props();
-
-	// capa determinística: hash do título → matiz dentro da família azul/índigo
-	const cover = $derived.by(() => {
-		const hash = [...book.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-		const h1 = 208 + (hash % 52); // 208–260 (azul → índigo)
-		const h2 = (h1 + 26) % 360;
-		return (
-			`radial-gradient(circle at 28% 22%, rgba(255,255,255,0.35), transparent 60%),` +
-			`linear-gradient(135deg, hsl(${h1} 68% 60%), hsl(${h2} 62% 44%))`
-		);
-	});
+	const cover = $derived(bookCover(book.title));
 </script>
 
-<a class="card" href={`/reader/${book.id}`}>
+<a class="card" href={`/book/${book.id}`}>
 	<div class="cover" style="background:{cover}">
 		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
 			<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H5.5A1.5 1.5 0 0 1 4 18.5z" />

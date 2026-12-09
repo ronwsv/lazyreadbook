@@ -347,6 +347,7 @@
 
 <article class="reader">
 	<header>
+		<a class="back" href={`/book/${book.id}`}>← Detalhes</a>
 		<h1>{book.title}</h1>
 		<div class="controls">
 			{#if playing}
@@ -450,6 +451,12 @@
 		background: var(--bg, #fff);
 		padding: 0.5rem 0 1rem;
 		border-bottom: 1px solid var(--border);
+	}
+	.back {
+		display: inline-block;
+		margin-bottom: 0.25rem;
+		font-size: 0.85rem;
+		text-decoration: none;
 	}
 	.controls {
 		display: flex;

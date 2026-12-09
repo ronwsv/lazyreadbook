@@ -22,3 +22,6 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Skills instaladas localmente (ferramenta do agente, não fonte do projeto)
+.agents/
