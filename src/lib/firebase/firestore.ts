@@ -35,6 +35,11 @@ export async function deleteBook(id: string): Promise<void> {
 	await deleteFile(id);
 }
 
+/** Persiste no livro quais cabeçalhos/rodapés o usuário escolheu pular. */
+export async function saveHeaders(bookId: string, skipKeys: string[]): Promise<void> {
+	await setDoc(doc(db, 'books', bookId), { skipHeaders: skipKeys }, { merge: true });
+}
+
 /** Salva a posição de leitura em books/{bookId}/progress/{uid}. */
 export async function saveProgress(
 	bookId: string,

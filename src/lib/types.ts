@@ -11,4 +11,5 @@ export interface Book {
 	fileSize: number;
 	contentHash: string;
 	createdAt: Timestamp | null;
+	skipHeaders?: string[]; // lineKeys de cabeçalho/rodapé que o usuário escolheu pular (undefined = nunca escolheu)
 }

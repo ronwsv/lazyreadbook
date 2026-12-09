@@ -10,7 +10,7 @@
 		type Word,
 		type Repeated
 	} from '#lib/extract';
-	import { getProgress, saveProgress } from '#lib/firebase/firestore';
+	import { getProgress, saveProgress, saveHeaders } from '#lib/firebase/firestore';
 	import { currentUser } from '#lib/stores/user';
 	import { loadKokoro, synthesize, wordBounds, KOKORO_VOICES } from '#lib/kokoro';
 
@@ -96,7 +96,11 @@
 				if (!alive) return;
 				pages = ps;
 				candidates = findRepeatedEdges(ps);
-				skip = Object.fromEntries(candidates.map((c) => [c.key, true])); // pula por padrão
+				// honra a escolha salva; se nunca escolheu (undefined), pula todos por padrão
+				const saved = book.skipHeaders;
+				skip = Object.fromEntries(
+					candidates.map((c) => [c.key, saved ? saved.includes(c.key) : true])
+				);
 				rebuild();
 				if (!chunks.length) {
 					error = 'Não foi possível extrair texto — o PDF pode ser digitalizado (imagem). OCR virá na Fase 2.';
@@ -213,6 +217,8 @@
 		segIndex = 0;
 		currentGlobal = -1;
 		rebuild();
+		// persiste a escolha no livro (vale entre sessões)
+		saveHeaders(book.id, candidates.filter((c) => skip[c.key]).map((c) => c.key)).catch(() => {});
 	}
 
 	// troca de motor ou de voz Kokoro reinicia a narração (configs antigas em buffer)
