@@ -48,9 +48,46 @@ export function buildChunks(raw: string): Chunk[] {
 	return chunks;
 }
 
-/** Extrai o texto do arquivo. PDF via pdf.js (carregado sob demanda); senão lê como texto. */
-export async function extractText(blob: Blob, mimeType: string): Promise<string> {
-	if (!mimeType.includes('pdf')) return blob.text();
+/** Chave para comparar linhas entre páginas: minúsculas, dígitos→'#' (une "Pág. 2"/"Pág. 3"), espaços normalizados. */
+export const lineKey = (s: string) => s.toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
+
+export type Repeated = { key: string; sample: string; count: number; where: 'topo' | 'rodapé' };
+
+/**
+ * Linhas que se repetem no topo ou no rodapé de muitas páginas — provável
+ * cabeçalho/rodapé (ou número de página). O usuário decide o que pular.
+ * Função pura: testada em extract.selfcheck.ts.
+ */
+export function findRepeatedEdges(pages: string[][]): Repeated[] {
+	const n = pages.length;
+	if (n < 3) return []; // precisa de páginas suficientes para "repetição" fazer sentido
+	const min = Math.max(3, Math.ceil(n * 0.5));
+	const tally = (pick: (l: string[]) => string | undefined, where: 'topo' | 'rodapé') => {
+		const m = new Map<string, { sample: string; count: number }>();
+		for (const lines of pages) {
+			const raw = pick(lines);
+			const k = raw ? lineKey(raw) : '';
+			if (!k) continue;
+			const e = m.get(k) ?? { sample: raw!, count: 0 };
+			e.count++;
+			m.set(k, e);
+		}
+		return [...m.entries()]
+			.filter(([, e]) => e.count >= min)
+			.map(([key, e]) => ({ key, sample: e.sample, count: e.count, where }));
+	};
+	const all = [...tally((l) => l[0], 'topo'), ...tally((l) => l.at(-1), 'rodapé')];
+	const seen = new Set<string>(); // página de 1 linha pode cair nos dois lados: fica 1 só
+	return all.filter((c) => !seen.has(c.key) && seen.add(c.key));
+}
+
+/**
+ * Extrai o documento como páginas de linhas. PDF via pdf.js (carregado sob
+ * demanda), agrupando os itens por coordenada Y em linhas; senão, uma única
+ * página com as linhas do texto. As linhas alimentam findRepeatedEdges().
+ */
+export async function extractDoc(blob: Blob, mimeType: string): Promise<string[][]> {
+	if (!mimeType.includes('pdf')) return [(await blob.text()).split(/\r?\n/)];
 
 	const pdfjs = await import('pdfjs-dist');
 	const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
@@ -58,11 +95,31 @@ export async function extractText(blob: Blob, mimeType: string): Promise<string>
 
 	const data = new Uint8Array(await blob.arrayBuffer());
 	const pdf = await pdfjs.getDocument({ data }).promise;
-	let out = '';
+	const pages: string[][] = [];
 	for (let i = 1; i <= pdf.numPages; i++) {
 		const page = await pdf.getPage(i);
 		const content = await page.getTextContent();
-		out += content.items.map((it) => ('str' in it ? it.str : '')).join(' ') + '\n\n';
+		// agrupa itens por Y (mesma linha) e ordena de cima (Y maior) para baixo
+		const byY = new Map<number, { x: number; s: string }[]>();
+		for (const it of content.items) {
+			if (!('str' in it) || !it.str.trim()) continue;
+			const y = Math.round(it.transform[5]);
+			const arr = byY.get(y) ?? [];
+			arr.push({ x: it.transform[4], s: it.str });
+			byY.set(y, arr);
+		}
+		const lines = [...byY.entries()]
+			.sort((a, b) => b[0] - a[0])
+			.map(([, items]) =>
+				items
+					.sort((a, b) => a.x - b.x)
+					.map((t) => t.s)
+					.join(' ')
+					.replace(/\s+/g, ' ')
+					.trim()
+			)
+			.filter(Boolean);
+		pages.push(lines);
 	}
-	return out;
+	return pages;
 }

@@ -1,7 +1,15 @@
 <script lang="ts">
 	import type { Book } from '#lib/types';
 	import { getFile } from '#lib/files';
-	import { extractText, buildChunks, type Chunk, type Word } from '#lib/extract';
+	import {
+		extractDoc,
+		findRepeatedEdges,
+		lineKey,
+		buildChunks,
+		type Chunk,
+		type Word,
+		type Repeated
+	} from '#lib/extract';
 	import { getProgress, saveProgress } from '#lib/firebase/firestore';
 	import { currentUser } from '#lib/stores/user';
 	import { loadKokoro, synthesize, wordBounds, KOKORO_VOICES } from '#lib/kokoro';
@@ -11,6 +19,10 @@
 	let loading = $state(true);
 	let error = $state('');
 	let chunks = $state<Chunk[]>([]);
+	// páginas de linhas + cabeçalhos/rodapés repetidos; skip[key]=true → pula na leitura
+	let pages = $state<string[][]>([]);
+	let candidates = $state<Repeated[]>([]);
+	let skip = $state<Record<string, boolean>>({});
 	let segIndex = $state(0);
 	let currentGlobal = $state(-1);
 	let playing = $state(false);
@@ -80,17 +92,20 @@
 					loading = false;
 					return;
 				}
-				const cs = buildChunks(await extractText(blob, book.mimeType));
+				const ps = await extractDoc(blob, book.mimeType);
 				if (!alive) return;
-				if (!cs.length) {
+				pages = ps;
+				candidates = findRepeatedEdges(ps);
+				skip = Object.fromEntries(candidates.map((c) => [c.key, true])); // pula por padrão
+				rebuild();
+				if (!chunks.length) {
 					error = 'Não foi possível extrair texto — o PDF pode ser digitalizado (imagem). OCR virá na Fase 2.';
 					loading = false;
 					return;
 				}
-				chunks = cs;
 				const prog = uid ? await getProgress(book.id, uid) : null;
 				if (alive && prog) {
-					segIndex = Math.min(prog.paragraphIndex, cs.length - 1);
+					segIndex = Math.min(prog.paragraphIndex, chunks.length - 1);
 					currentGlobal = prog.wordIndex;
 				}
 				loading = false;
@@ -179,6 +194,25 @@
 		segIndex = 0;
 		currentGlobal = -1;
 		if (uid) saveProgress(book.id, uid, 0, 0).catch(() => {});
+	}
+
+	// (re)monta os chunks a partir das páginas, pulando as linhas marcadas em skip
+	function rebuild() {
+		const text = pages
+			.map((lines) => lines.filter((l) => !skip[lineKey(l)]).join('\n'))
+			.join('\n\n');
+		chunks = buildChunks(text);
+	}
+
+	// usuário marcou/desmarcou um cabeçalho: os índices mudam, então reinicia (sem zerar o progresso salvo)
+	function onHeadersChange() {
+		token++;
+		playing = false;
+		speechSynthesis.cancel();
+		kkStop();
+		segIndex = 0;
+		currentGlobal = -1;
+		rebuild();
 	}
 
 	// troca de motor ou de voz Kokoro reinicia a narração (configs antigas em buffer)
@@ -329,6 +363,21 @@
 		</div>
 	</header>
 
+	{#if !loading && !error && candidates.length}
+		<details class="headers" open>
+			<summary>
+				{candidates.length} trecho(s) se repetem nas páginas — <strong>marcados são pulados</strong> na leitura
+			</summary>
+			{#each candidates as c (c.key)}
+				<label class="hrow">
+					<input type="checkbox" bind:checked={skip[c.key]} onchange={onHeadersChange} />
+					<span class="hsample">{c.sample}</span>
+					<span class="hmeta">{c.where} · {c.count} pág.</span>
+				</label>
+			{/each}
+		</details>
+	{/if}
+
 	{#if loading}
 		<p class="muted">Extraindo texto…</p>
 	{:else if error}
@@ -386,6 +435,36 @@
 		font-variant-numeric: tabular-nums;
 		opacity: 0.6;
 		font-size: 0.85rem;
+	}
+	.headers {
+		margin: 1rem 0 0;
+		padding: 0.6rem 0.9rem;
+		background: #fff7ed;
+		border: 1px solid #ffd9b3;
+		border-radius: 8px;
+		font-size: 0.9rem;
+	}
+	.headers summary {
+		cursor: pointer;
+		opacity: 0.85;
+	}
+	.hrow {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+		margin-top: 0.5rem;
+		font-size: 0.9rem;
+	}
+	.hsample {
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.hmeta {
+		opacity: 0.55;
+		font-size: 0.8rem;
+		white-space: nowrap;
 	}
 	.text {
 		font-size: 1.25rem;

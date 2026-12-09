@@ -259,6 +259,8 @@ Em vez de processar o livro inteiro antes de liberar, o worker divide em capítu
 
 **Onde:** versão leve possível já na **Fase 1** (o `pdf.js` no navegador expõe as posições que hoje descartamos em `extract.ts`); versão robusta na **Fase 2** (worker com `pypdf`, comparando páginas com mais contexto). Em ambos, entra **antes** do `buildChunks()` — limpa o texto cru, depois segmenta em frases.
 
+**Implementado (Fase 1, colaborativo — 2026-12-09):** `extractDoc()` agrupa os itens do `pdf.js` por coordenada Y em **linhas por página**; `findRepeatedEdges()` (pura, testada) acha as linhas que se repetem na **primeira ou última** linha de **≥50% das páginas** (≥3 páginas), colapsando dígitos (`lineKey`: "Página 2"/"3" → "página #") para pegar número de página. O leitor mostra os candidatos numa lista com checkbox — **marcados = pulados** por padrão; o usuário desmarca o que quiser ouvir e a narração é remontada na hora. Simplificações atuais: detecta só a 1ª/última linha (cabeçalho/rodapé de 1 linha), **não persiste** a escolha (refaz a cada abertura), e a **marcação de página falada** ("página 12") ainda não foi feita — o número de página entra como candidato a pular, não como marcador.
+
 ### 16.4 Decisão de voz (Fase 2): Kokoro é inglês-only; PT em aberto
 
 **Correção (2026-12-09):** a avaliação anterior assumiu que o Kokoro via `kokoro-js` falava PT-BR. **Falso.** Testado em runtime: `kokoro-js` 1.2.1 registra só **28 vozes, todas em inglês** (`af_*`/`am_*` EUA, `bf_*`/`bm_*` Reino Unido). Os `.bin` pt (`pf_dora`, `pm_alex`, `pm_santa`) **existem na pasta do pacote**, mas não estão no registro `VOICES`, então `generate()` lança `Voice "pf_dora" not found`. Ou seja: **via `kokoro-js`, Kokoro não fala português.**

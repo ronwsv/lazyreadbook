@@ -1,6 +1,6 @@
-// Self-check de buildChunks. Rode: npx tsx src/lib/extract.selfcheck.ts
+// Self-check de buildChunks e findRepeatedEdges. Rode: npx tsx src/lib/extract.selfcheck.ts
 import assert from 'node:assert/strict';
-import { buildChunks } from './extract';
+import { buildChunks, findRepeatedEdges, lineKey } from './extract';
 
 // duas frases no mesmo parágrafo viram dois chunks, mesmo paraId
 const c = buildChunks('O rato roeu. A roupa do rei.\n\nFim.');
@@ -30,4 +30,22 @@ assert.ok(long.every((x) => x.text.length <= 240));
 // só espaços => nada
 assert.equal(buildChunks('   \n\n \t ').length, 0);
 
-console.log('OK — buildChunks');
+// --- findRepeatedEdges ---
+// 4 páginas: mesmo cabeçalho no topo, número de página no rodapé, conteúdo único no meio
+const pages = [
+	['Livro X — Cap 1', 'conteudo da pagina um aqui', '1'],
+	['Livro X — Cap 1', 'outro conteudo diferente', '2'],
+	['Livro X — Cap 1', 'mais conteudo ainda', '3'],
+	['Livro X — Cap 1', 'fim do conteudo', '4']
+];
+const rep = findRepeatedEdges(pages);
+// detecta o cabeçalho repetido (topo, nas 4)
+assert.ok(rep.some((c) => c.where === 'topo' && c.key === lineKey('Livro X — Cap 1') && c.count === 4));
+// detecta o número de página no rodapé (1/2/3/4 colapsam em '#')
+assert.ok(rep.some((c) => c.where === 'rodapé' && c.key === '#' && c.count === 4));
+// não acusa conteúdo único do meio
+assert.ok(!rep.some((c) => c.sample.includes('conteudo da pagina um')));
+// menos de 3 páginas => sem detecção
+assert.equal(findRepeatedEdges(pages.slice(0, 2)).length, 0);
+
+console.log('OK — buildChunks, findRepeatedEdges');
