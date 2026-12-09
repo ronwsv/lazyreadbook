@@ -13,8 +13,11 @@
 	import { getProgress, saveProgress, saveHeaders } from '#lib/firebase/firestore';
 	import { currentUser } from '#lib/stores/user';
 	import { loadKokoro, synthesize, wordBounds, KOKORO_VOICES } from '#lib/kokoro';
+	import { loadPrefs, savePrefs } from '#lib/prefs';
 
 	let { book }: { book: Book } = $props();
+
+	const prefs = loadPrefs();
 
 	let loading = $state(true);
 	let error = $state('');
@@ -27,12 +30,12 @@
 	let currentGlobal = $state(-1);
 	let viewPage = $state(0); // página do documento exibida (0-based)
 	let playing = $state(false);
-	let rate = $state(1);
+	let rate = $state(prefs.rate ?? 1);
 	let container = $state<HTMLElement>();
 
 	// motor de voz: Web Speech (padrão, instantâneo) ou Kokoro (voz natural, offline)
-	let engine = $state<'webspeech' | 'kokoro'>('webspeech');
-	let kokoroVoice = $state('af_heart');
+	let engine = $state<'webspeech' | 'kokoro'>(prefs.engine === 'kokoro' ? 'kokoro' : 'webspeech');
+	let kokoroVoice = $state(prefs.kokoroVoice ?? 'af_heart');
 	let modelLoading = $state(false);
 	let modelProgress = $state(0);
 	let audioEl: HTMLAudioElement | null = null;
@@ -70,7 +73,7 @@
 
 	// --- vozes (pt-BR quando houver) ---
 	let voices = $state<SpeechSynthesisVoice[]>([]);
-	let voiceURI = $state('');
+	let voiceURI = $state(prefs.voiceURI ?? '');
 	const voice = $derived(voices.find((v) => v.voiceURI === voiceURI) ?? null);
 
 	function loadVoices() {
@@ -82,14 +85,20 @@
 			(/natural|online/i.test(v.name) ? 2 : 0) + (v.lang.toLowerCase().startsWith('pt') ? 1 : 0);
 		list.sort((a, b) => rank(b) - rank(a));
 		voices = list;
-		// lê o local `list`, não o estado `voices` (evita o effect reler o que ele mesmo escreve → loop)
-		if (!voiceURI && list[0]) voiceURI = list[0].voiceURI;
+		// se a voz salva/atual não existe neste dispositivo, usa a primeira disponível.
+		// lê o local `list`, não o estado `voices` (evita o effect reler o que escreve → loop)
+		if (list.length && !list.some((v) => v.voiceURI === voiceURI)) voiceURI = list[0].voiceURI;
 	}
 
 	$effect(() => {
 		loadVoices();
 		speechSynthesis.addEventListener('voiceschanged', loadVoices);
 		return () => speechSynthesis.removeEventListener('voiceschanged', loadVoices);
+	});
+
+	// persiste as preferências de narração (por dispositivo) a cada mudança
+	$effect(() => {
+		savePrefs({ engine, voiceURI, kokoroVoice, rate });
 	});
 
 	// --- carrega o arquivo, extrai texto e retoma o progresso ---
