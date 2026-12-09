@@ -57,7 +57,8 @@
 			(/natural|online/i.test(v.name) ? 2 : 0) + (v.lang.toLowerCase().startsWith('pt') ? 1 : 0);
 		list.sort((a, b) => rank(b) - rank(a));
 		voices = list;
-		if (!voiceURI && voices[0]) voiceURI = voices[0].voiceURI;
+		// lê o local `list`, não o estado `voices` (evita o effect reler o que ele mesmo escreve → loop)
+		if (!voiceURI && list[0]) voiceURI = list[0].voiceURI;
 	}
 
 	$effect(() => {
