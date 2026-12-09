@@ -15,10 +15,12 @@ export function loadKokoro(onProgress?: (p: number) => void): Promise<KokoroTTS>
 	if (!ttsPromise) {
 		ttsPromise = (async () => {
 			const { KokoroTTS } = await import('kokoro-js');
-			const webgpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
+			// shortcut: WASM q8, não WebGPU — a inferência WebGPU do Kokoro sai como
+			// chiado/estática em vários GPUs; WASM é mais lento, mas gera voz correta.
+			// Rever se a lib corrigir o backend WebGPU. q8 ~86 MB; fp32 soa melhor porém ~326 MB.
 			return KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
-				dtype: webgpu ? 'fp32' : 'q8', // q8 é menor/mais rápido no WASM
-				device: webgpu ? 'webgpu' : 'wasm',
+				dtype: 'q8',
+				device: 'wasm',
 				progress_callback: (p: { status: string; progress?: number }) => {
 					if (onProgress && p.progress != null) onProgress(p.progress / 100);
 				}
