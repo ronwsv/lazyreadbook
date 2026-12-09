@@ -86,8 +86,32 @@ export function findRepeatedEdges(pages: string[][]): Repeated[] {
  * demanda), agrupando os itens por coordenada Y em linhas; senão, uma única
  * página com as linhas do texto. As linhas alimentam findRepeatedEdges().
  */
+const WORDS_PER_PAGE = 300; // ~ uma página de livro; fatia TXT grande p/ o DOM não travar
+
+/**
+ * Fatia linhas de um TXT em "páginas" de ~WORDS_PER_PAGE palavras, quebrando de
+ * preferência numa linha em branco (mantém o parágrafo inteiro); se o texto não
+ * tiver linhas em branco, força a quebra ao dobrar o limite. Pura: testada.
+ */
+export function paginateText(lines: string[]): string[][] {
+	const pages: string[][] = [];
+	let cur: string[] = [];
+	let words = 0;
+	for (const line of lines) {
+		cur.push(line);
+		words += (line.match(/\S+/g) ?? []).length;
+		if (words >= WORDS_PER_PAGE && (line.trim() === '' || words >= WORDS_PER_PAGE * 2)) {
+			pages.push(cur);
+			cur = [];
+			words = 0;
+		}
+	}
+	if (cur.length) pages.push(cur);
+	return pages.length ? pages : [lines];
+}
+
 export async function extractDoc(blob: Blob, mimeType: string): Promise<string[][]> {
-	if (!mimeType.includes('pdf')) return [(await blob.text()).split(/\r?\n/)];
+	if (!mimeType.includes('pdf')) return paginateText((await blob.text()).split(/\r?\n/));
 
 	const pdfjs = await import('pdfjs-dist');
 	const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;

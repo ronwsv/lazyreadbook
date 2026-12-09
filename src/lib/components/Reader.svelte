@@ -108,7 +108,8 @@
 				const ps = await extractDoc(blob, book.mimeType);
 				if (!alive) return;
 				pages = ps;
-				candidates = findRepeatedEdges(ps);
+				// cabeçalho/rodapé só faz sentido em PDF; em TXT as páginas são fatias nossas
+				candidates = book.mimeType.includes('pdf') ? findRepeatedEdges(ps) : [];
 				// honra a escolha salva; se nunca escolheu (undefined), pula todos por padrão
 				const saved = book.skipHeaders;
 				skip = Object.fromEntries(

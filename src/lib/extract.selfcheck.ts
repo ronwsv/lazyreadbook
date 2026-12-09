@@ -1,6 +1,6 @@
 // Self-check de buildChunks e findRepeatedEdges. Rode: npx tsx src/lib/extract.selfcheck.ts
 import assert from 'node:assert/strict';
-import { buildChunks, findRepeatedEdges, lineKey } from './extract';
+import { buildChunks, findRepeatedEdges, lineKey, paginateText } from './extract';
 
 // duas frases no mesmo parágrafo viram dois chunks, mesmo paraId
 const c = buildChunks('O rato roeu. A roupa do rei.\n\nFim.');
@@ -48,4 +48,17 @@ assert.ok(!rep.some((c) => c.sample.includes('conteudo da pagina um')));
 // menos de 3 páginas => sem detecção
 assert.equal(findRepeatedEdges(pages.slice(0, 2)).length, 0);
 
-console.log('OK — buildChunks, findRepeatedEdges');
+// --- paginateText ---
+// texto curto (< limite) = 1 página só
+assert.equal(paginateText(['linha curta', 'outra linha']).length, 1);
+// texto grande com linhas em branco quebra em várias páginas, na linha em branco
+const big: string[] = [];
+for (let i = 0; i < 10; i++) big.push('palavra '.repeat(100).trim(), '');
+const paged = paginateText(big);
+assert.ok(paged.length > 1, 'TXT grande é paginado');
+assert.ok(paged.slice(0, -1).every((p) => p.at(-1) === ''), 'quebra em linha em branco');
+// sem linhas em branco: força a quebra pelo cap (2x o limite)
+const noBlank = paginateText([ 'p '.repeat(2000).trim() ].flatMap((l) => Array(5).fill(l)));
+assert.ok(noBlank.length > 1, 'sem linha em branco, quebra pelo cap');
+
+console.log('OK — buildChunks, findRepeatedEdges, paginateText');
