@@ -1,5 +1,5 @@
 export type Word = { text: string; start: number; end: number; global: number };
-export type Chunk = { text: string; words: Word[]; firstGlobal: number; paraId: number };
+export type Chunk = { text: string; words: Word[]; firstGlobal: number; paraId: number; page?: number };
 
 const MAX = 240; // frase longa é fatiada para a voz começar rápido e não cortar
 

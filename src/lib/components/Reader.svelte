@@ -25,6 +25,7 @@
 	let skip = $state<Record<string, boolean>>({});
 	let segIndex = $state(0);
 	let currentGlobal = $state(-1);
+	let viewPage = $state(0); // página do documento exibida (0-based)
 	let playing = $state(false);
 	let rate = $state(1);
 	let container = $state<HTMLElement>();
@@ -46,14 +47,26 @@
 
 	// reagrupa as frases no parágrafo de origem, só para exibição
 	const paragraphs = $derived.by(() => {
-		const g: { paraId: number; words: Word[] }[] = [];
+		const g: { paraId: number; page: number; words: Word[] }[] = [];
 		for (const c of chunks) {
 			const last = g.at(-1);
 			if (last && last.paraId === c.paraId) last.words.push(...c.words);
-			else g.push({ paraId: c.paraId, words: [...c.words] });
+			else g.push({ paraId: c.paraId, page: c.page ?? 0, words: [...c.words] });
 		}
 		return g;
 	});
+
+	// paginação: mostra só a página atual (livros grandes não travam o DOM)
+	const pageCount = $derived(pages.length);
+	const visibleParagraphs = $derived(paragraphs.filter((p) => p.page === viewPage));
+	// página sendo narrada; vira a página exibida quando a narração cruza de página
+	const narratedPage = $derived(playing && chunks[segIndex] ? chunks[segIndex].page ?? 0 : null);
+	$effect(() => {
+		if (narratedPage !== null) viewPage = narratedPage;
+	});
+	function goPage(d: number) {
+		viewPage = Math.max(0, Math.min(pageCount - 1, viewPage + d));
+	}
 
 	// --- vozes (pt-BR quando houver) ---
 	let voices = $state<SpeechSynthesisVoice[]>([]);
@@ -112,6 +125,7 @@
 					segIndex = Math.min(prog.paragraphIndex, chunks.length - 1);
 					currentGlobal = prog.wordIndex;
 				}
+				viewPage = chunks[segIndex]?.page ?? 0;
 				loading = false;
 			} catch (e) {
 				console.error(e);
@@ -197,15 +211,27 @@
 		kkStop();
 		segIndex = 0;
 		currentGlobal = -1;
+		viewPage = 0;
 		if (uid) saveProgress(book.id, uid, 0, 0).catch(() => {});
 	}
 
-	// (re)monta os chunks a partir das páginas, pulando as linhas marcadas em skip
+	// (re)monta os chunks por página (pulando linhas marcadas em skip), numerando
+	// palavra/parágrafo continuamente e marcando a página de cada chunk — para o
+	// display mostrar uma página por vez e seguir a narração.
 	function rebuild() {
-		const text = pages
-			.map((lines) => lines.filter((l) => !skip[lineKey(l)]).join('\n'))
-			.join('\n\n');
-		chunks = buildChunks(text);
+		const out: Chunk[] = [];
+		let g = 0;
+		let pid = 0;
+		pages.forEach((lines, page) => {
+			const text = lines.filter((l) => !skip[lineKey(l)]).join('\n');
+			const pc = buildChunks(text);
+			for (const c of pc) {
+				for (const w of c.words) w.global = g++;
+				out.push({ ...c, firstGlobal: c.words[0].global, paraId: pid + c.paraId, page });
+			}
+			if (pc.length) pid += pc[pc.length - 1].paraId + 1;
+		});
+		chunks = out;
 	}
 
 	// usuário marcou/desmarcou um cabeçalho: os índices mudam, então reinicia (sem zerar o progresso salvo)
@@ -216,6 +242,7 @@
 		kkStop();
 		segIndex = 0;
 		currentGlobal = -1;
+		viewPage = 0;
 		rebuild();
 		// persiste a escolha no livro (vale entre sessões)
 		saveHeaders(book.id, candidates.filter((c) => skip[c.key]).map((c) => c.key)).catch(() => {});
@@ -390,14 +417,24 @@
 		<p class="error">{error}</p>
 	{:else}
 		<div class="text" bind:this={container}>
-			{#each paragraphs as p (p.paraId)}
+			{#each visibleParagraphs as p (p.paraId)}
 				<p>
 					{#each p.words as w (w.global)}<span class:cur={w.global === currentGlobal}
 							>{w.text}</span
 						>{' '}{/each}
 				</p>
 			{/each}
+			{#if !visibleParagraphs.length}
+				<p class="muted">(sem texto nesta página)</p>
+			{/if}
 		</div>
+		{#if pageCount > 1}
+			<nav class="pager">
+				<button onclick={() => goPage(-1)} disabled={viewPage === 0}>← Anterior</button>
+				<span class="pos">Página {viewPage + 1} de {pageCount}</span>
+				<button onclick={() => goPage(1)} disabled={viewPage >= pageCount - 1}>Próxima →</button>
+			</nav>
+		{/if}
 	{/if}
 </article>
 
@@ -484,6 +521,24 @@
 		background: #ffe08a;
 		border-radius: 3px;
 		box-shadow: 0 0 0 2px #ffe08a;
+	}
+	.pager {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 1rem;
+		padding: 0 0 3rem;
+	}
+	.pager button {
+		padding: 0.4rem 0.9rem;
+		border: 1px solid #ddd;
+		border-radius: 6px;
+		background: #fff;
+		cursor: pointer;
+	}
+	.pager button:disabled {
+		opacity: 0.4;
+		cursor: default;
 	}
 	.muted {
 		opacity: 0.6;

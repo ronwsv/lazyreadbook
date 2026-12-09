@@ -276,3 +276,11 @@ Em vez de processar o livro inteiro antes de liberar, o worker divide em capítu
 **Riscos / a validar:**
 - **Custo no cliente:** download do modelo (~300 MB em fp32/WebGPU, cacheado) e inferência pesada em CPU/WASM; usar WebGPU quando houver e gerar as próximas frases em buffer. Fallback pra Web Speech em device fraco.
 - **PT natural ainda não resolvido** — definir entre manter só o Edge ou investir no Piper.
+
+### 16.5 Paginação do leitor (Fase 1)
+
+**Problema:** livros grandes travavam o frontend — o leitor renderizava **todos** os parágrafos/palavras do documento de uma vez (milhares de `<span>` no DOM).
+
+**Implementado (2026-12-09):** o display mostra **uma página do documento por vez** (a página real do PDF; TXT = página única). `rebuild()` monta os chunks **por página**, numerando palavra/parágrafo continuamente e marcando `chunk.page`; o leitor filtra os parágrafos da `viewPage` e exibe um pager (← Anterior / Página X de Y / Próxima →). A **narração continua contínua** sobre o livro inteiro (não muda) e a página exibida **acompanha automaticamente**: um `$effect` sincroniza `viewPage` com a página do chunk narrado — só quando a narração **cruza** de página, para não atrapalhar quem folheia manualmente dentro da página atual.
+
+**Simplificações:** paginação pela página real do documento, então um **TXT muito grande** (página única) não é fatiado — continua tudo no DOM; se virar problema, paginar por nº de parágrafos. Página vazia (ex.: PDF digitalizado/branco) mostra "(sem texto nesta página)".
