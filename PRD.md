@@ -100,11 +100,14 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 | Arquivos originais e áudio | Cloud Storage for Firebase | Spark ($0) |
 | Metadados, progresso, timepoints | Cloud Firestore | Spark ($0) |
 | Hospedagem web (SSL, CDN) | Firebase Hosting | Spark ($0) |
-| Processamento (TTS + alinhamento) | Worker open source self-hospedado — Piper + aeneas | $0 (máquina própria/VPS) |
+| Voz natural + timing (Fase 2) | **Kokoro 82M no navegador** (`kokoro-js`, WebGPU/WASM) | $0 (roda no cliente) |
+| Cache de áudio entre dispositivos (opcional) | Worker self-hospedado rodando Kokoro | $0 (máquina própria/VPS) |
 
 **Fase 1 — tudo no navegador (Spark):** `pdf.js` extrai o texto, a Web Speech API (`speechSynthesis`) narra e o evento `boundary` dirige o grifo. Zero custo de back-end.
 
-**Fase 2 — qualidade de voz (open source, self-hospedado):** um pequeno worker em Python observa o Firestore por arquivos com `status: 'processing'`, baixa o texto, gera o áudio com **Piper** (vozes PT-BR, roda em CPU) e obtém os **timepoints** por palavra com **forced alignment** (aeneas; alternativa: WhisperX), alinhando o texto conhecido ao áudio gerado. O worker sobe o `.mp3` e os timepoints ao Storage/Firestore e muda o status para `ready`. Tudo open source e sem Cloud Functions — nada de Blaze nem Google Cloud TTS. O grifo passa a ser dirigido por timepoints precisos, não por eventos do navegador.
+**Fase 2 — qualidade de voz (Kokoro 82M no navegador):** a geração de voz passa a usar o **Kokoro 82M** (Apache 2.0) rodando **no cliente** via `kokoro-js` (WebGPU, com fallback WASM), com voz PT-BR natural. O build `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped` entrega **timestamps por palavra junto com o áudio**, então o grifo fica preciso **sem** etapa de forced alignment (aeneas/WhisperX deixam de ser necessários). Continua tudo no cliente, como na Fase 1 — só troca a Web Speech robótica por uma voz boa, offline (sem latência de rede por frase). Ver a decisão em §16.4.
+
+**Servidor é opcional.** Com o Kokoro no navegador, a Fase 2 não exige um worker. Um worker self-hospedado (rodando o mesmo Kokoro) só entra se quisermos **cachear o áudio entre dispositivos** e aplicar a dedup por hash (§16.1) e o streaming por capítulo (§16.2) — otimizações, não pré-requisitos.
 
 **Fluxo de desenvolvimento:** código no VS Code → Firebase CLI conecta ao projeto `lazyreadbook-d3991` → emuladores para testar local → `firebase deploy` (ou deploy automático pelo GitHub).
 
@@ -126,7 +129,7 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 
 **Subcoleção `books/{bookId}/progress/{uid}`** — posição de leitura: `wordIndex`, `paragraphIndex`, `updatedAt`.
 
-**Fase 2 — `books/{bookId}/timepoints`:** mapa de palavra → tempo (ms) no áudio, gerado por forced alignment (aeneas) sobre o áudio do Piper, usado para o grifo preciso. O áudio gerado fica no Storage em `audio/{uid}/{bookId}.mp3`.
+**Fase 2 — timing do grifo:** os **timestamps por palavra vêm do próprio Kokoro** (build ONNX-timestamped), gerados no navegador junto com o áudio — não precisam ser persistidos no Firestore nem de forced alignment. Só quando houver o worker de cache (§16), o áudio e seus timestamps são guardados por `contentHash` (ver §16.1), não por usuário.
 
 ## 10. Fluxos de usuário
 
@@ -151,7 +154,7 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 | Fase | Foco | Entregas | Custo |
 | --- | --- | --- | --- |
 | **1 — MVP** | Validar a experiência | Login, upload, biblioteca, leitor com TTS e grifo no navegador, progresso salvo | Spark ($0) |
-| **2 — Qualidade de voz** | Narração natural e grifo preciso | Worker open source (Piper + aeneas): áudio natural PT-BR + timepoints por palavra, grifo preciso; **dedup por hash** e **processamento por capítulo** (streaming) — ver §16 | Spark + worker self-host ($0) |
+| **2 — Qualidade de voz** | Narração natural e grifo preciso | **Kokoro 82M no navegador** (`kokoro-js`): voz PT-BR natural + timestamps por palavra (grifo preciso), offline. Opcional: worker self-host p/ cache entre dispositivos, **dedup por hash** e **streaming por capítulo** — ver §16 | Spark ($0); worker opcional ($0) |
 | **3 — Extras** | Ampliar o alcance | Tradução (LibreTranslate), download de áudio offline, OCR de PDF escaneado (Tesseract), melhorias mobile | Spark + worker ($0) |
 
 ## 12. Riscos e mitigações
@@ -159,8 +162,9 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 | Risco | Impacto | Mitigação |
 | --- | --- | --- |
 | Cloud Functions não existe no Spark | Sem back-end gerenciado para TTS no MVP | Fase 1 processa no navegador; Fase 2 usa worker open source self-hospedado, sem Blaze |
-| Voz da Web Speech API é robótica | Experiência menos agradável | Aceitável para validar UX; Fase 2 troca por Piper (vozes PT-BR naturais) |
-| Grifo sem timepoints pode dessincronizar | Palavra grifada atrasa/adianta | Usar o evento `boundary`; Fase 2 usa forced alignment (aeneas) para timepoints precisos |
+| Voz da Web Speech API é robótica | Experiência menos agradável | Aceitável para validar UX; Fase 2 troca por **Kokoro 82M** no navegador (voz PT-BR natural, Apache 2.0) |
+| Grifo sem timepoints pode dessincronizar | Palavra grifada atrasa/adianta | Fase 1 usa o evento `boundary`; Fase 2 usa os **timestamps por palavra do Kokoro** (build ONNX-timestamped), sem forced alignment |
+| Inferência do Kokoro pesada em dispositivo fraco | Áudio lento/trava no celular | WebGPU quando disponível; gerar as próximas frases em buffer; cair pra Web Speech se o device não aguentar |
 | PDF escaneado (imagem) não tem texto | Extração falha | Detectar e avisar; OCR (Tesseract, open source) fica para a Fase 3 |
 | Arquivos grandes travam o navegador | Lentidão/erro | Limitar tamanho de upload (ex.: 20 MB) e paginar o texto |
 | Worker self-hospedado fica offline | Arquivos param em `processing` | Fila via status no Firestore tolera o worker offline: processa quando voltar; rodar em VPS gratuito (ex.: Oracle Cloud Free) para uptime |
@@ -176,9 +180,9 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 
 ## 14. Questões em aberto
 
-- **Onde hospedar o worker?** Máquina local para começar ou VPS always-free (ex.: Oracle Cloud Free Tier) para rodar 24/7. O Kaggle **não** serve como host: sessões expiram em ~12h, desligam por inatividade (~20min), não aceitam conexões de entrada e a AUP proíbe "server farming" — use o Kaggle só para prototipar o pipeline Piper+aeneas, nunca em produção.
-- **Qual voz do Piper para PT-BR?** Testar as vozes disponíveis (ex.: `pt_BR-faber`, `pt_BR-edresson`) e escolher a mais natural.
-- **Alinhamento:** aeneas ou WhisperX? aeneas é forced alignment puro; WhisperX usa ASR. Comparar precisão em PT-BR.
+- **Qual voz do Kokoro para PT-BR?** Testar as vozes PT-BR (ex.: `pf_dora`, `pm_alex`, `pm_santa`) ouvindo de verdade e confirmar os IDs no model card atual, que diverge entre fontes.
+- **Precisa do worker?** Só se formos cachear áudio entre dispositivos (§16). Se sim: máquina local ou VPS always-free (ex.: Oracle Cloud Free Tier); o Kaggle **não** serve (sessões ~12h, desliga por inatividade, sem conexão de entrada, AUP proíbe "server farming").
+- **Desempenho do Kokoro no cliente:** medir tempo de geração em CPU/WASM vs. WebGPU em celular mediano; definir quanto gerar em buffer à frente e o limiar para cair pra Web Speech.
 - **Retenção de áudio gerado:** por quanto tempo guardar os `.mp3` no Storage para controlar espaço?
 - **Limite de tamanho de upload:** confirmar o teto (sugerido 20 MB) e o número de páginas suportado no navegador.
 
@@ -206,7 +210,7 @@ O projeto **Rbot** já tem um extrator de documentos em Python (`app/rag/documen
 
 ## 16. Processamento do livro: deduplicação e streaming por capítulo (Fase 2)
 
-Desenho do pipeline do worker. **Só se aplica à Fase 2**: na Fase 1 não há processamento pesado para cachear (o texto é extraído no navegador na hora e a voz é ao vivo, nada é gerado nem armazenado). Vale quando o worker passar a gerar **áudio Piper + alinhamento**, que são caros e lentos.
+Desenho do **worker opcional** da Fase 2. Com o Kokoro no navegador (§16.4), gerar voz **não** exige servidor; este pipeline só vale se quisermos **cachear o áudio entre dispositivos**. Na Fase 1 (e na Fase 2 sem worker) nada é gerado nem armazenado: a voz é feita no cliente na hora. O cache compensa quando o mesmo áudio seria regerado em vários aparelhos/usuários.
 
 ### 16.1 Deduplicação por hash de conteúdo
 
@@ -254,3 +258,22 @@ Em vez de processar o livro inteiro antes de liberar, o worker divide em capítu
 - **TXT não tem páginas** — o recurso vale só para PDF.
 
 **Onde:** versão leve possível já na **Fase 1** (o `pdf.js` no navegador expõe as posições que hoje descartamos em `extract.ts`); versão robusta na **Fase 2** (worker com `pypdf`, comparando páginas com mais contexto). Em ambos, entra **antes** do `buildChunks()` — limpa o texto cru, depois segmenta em frases.
+
+### 16.4 Decisão de voz (Fase 2): Kokoro 82M no navegador
+
+**Decisão:** a voz natural da Fase 2 será o **Kokoro 82M** rodando **no navegador** via `kokoro-js` (WebGPU, fallback WASM), substituindo o plano original de **Piper + aeneas num worker self-hospedado**.
+
+**Por quê (avaliado contra TTS open source atuais — Kokoro, Chatterbox, Magpie, Maya1, Zonos):**
+- **PT-BR + Apache 2.0** (uso comercial liberado), vozes `pf_dora` / `pm_alex` / `pm_santa`.
+- **Roda no cliente**, sem GPU e sem servidor — alinhado ao cenário sem orçamento. Os concorrentes de nota alta (Chatterbox, Magpie, Zonos) exigem GPU na prática; Maya1 é só inglês.
+- **Timestamps por palavra saem do próprio modelo** (build `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`) → grifo preciso **sem forced alignment**. Isso **elimina** a etapa aeneas/WhisperX do plano antigo.
+- **Offline** → acaba a latência de rede por frase (problema das vozes online do Edge na Fase 1).
+
+**O que muda no plano:**
+- Piper, aeneas e WhisperX saem de cena.
+- O **worker deixa de ser obrigatório**; vira otimização opcional (§16.1 dedup, §16.2 streaming) só para cache de áudio entre dispositivos, rodando o mesmo Kokoro server-side.
+- A arquitetura continua "tudo no cliente", como a Fase 1 — só troca o motor de voz.
+
+**Riscos / a validar:**
+- **Qualidade subjetiva:** ouvir as vozes PT-BR antes de fechar; confirmar IDs no model card.
+- **Custo no cliente:** download do modelo (~80–300 MB, cacheado) e inferência pesada em CPU/WASM; usar WebGPU quando houver e gerar as próximas frases em buffer. Fallback pra Web Speech em device fraco.
