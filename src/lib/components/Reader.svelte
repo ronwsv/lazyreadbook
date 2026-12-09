@@ -19,7 +19,7 @@
 
 	// motor de voz: Web Speech (padrão, instantâneo) ou Kokoro (voz natural, offline)
 	let engine = $state<'webspeech' | 'kokoro'>('webspeech');
-	let kokoroVoice = $state('pf_dora');
+	let kokoroVoice = $state('af_heart');
 	let modelLoading = $state(false);
 	let modelProgress = $state(0);
 	let audioEl: HTMLAudioElement | null = null;
@@ -297,7 +297,7 @@
 				Motor
 				<select bind:value={engine} onchange={onEngineChange}>
 					<option value="webspeech">Navegador (rápido)</option>
-					<option value="kokoro">Kokoro (voz natural)</option>
+					<option value="kokoro">Kokoro (inglês, voz natural)</option>
 				</select>
 			</label>
 

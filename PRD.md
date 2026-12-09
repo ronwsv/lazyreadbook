@@ -100,12 +100,12 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 | Arquivos originais e áudio | Cloud Storage for Firebase | Spark ($0) |
 | Metadados, progresso, timepoints | Cloud Firestore | Spark ($0) |
 | Hospedagem web (SSL, CDN) | Firebase Hosting | Spark ($0) |
-| Voz natural + timing (Fase 2) | **Kokoro 82M no navegador** (`kokoro-js`, WebGPU/WASM) | $0 (roda no cliente) |
-| Cache de áudio entre dispositivos (opcional) | Worker self-hospedado rodando Kokoro | $0 (máquina própria/VPS) |
+| Voz natural (livros em **inglês**) | **Kokoro 82M no navegador** (`kokoro-js`, WebGPU/WASM) | $0 (roda no cliente) |
+| Voz natural em **português** | **Em aberto** — hoje voz neural do Edge (Web Speech); candidato offline: Piper (§16.4) | $0 |
 
 **Fase 1 — tudo no navegador (Spark):** `pdf.js` extrai o texto, a Web Speech API (`speechSynthesis`) narra e o evento `boundary` dirige o grifo. Zero custo de back-end.
 
-**Fase 2 — qualidade de voz (Kokoro 82M no navegador):** a geração de voz passa a usar o **Kokoro 82M** (Apache 2.0) rodando **no cliente** via `kokoro-js` (WebGPU, com fallback WASM), com voz PT-BR natural. O `kokoro-js` entrega áudio **por frase**, mas **não** expõe timestamps por palavra; o grifo é dirigido por uma **estimativa de tempo por palavra** (proporcional ao tamanho de cada palavra, sincronizada à posição de reprodução do áudio) — aproximado, porém **sem** forced alignment (aeneas/WhisperX seguem dispensados). Continua tudo no cliente, como na Fase 1 — só troca a Web Speech robótica por uma voz boa, offline (sem latência de rede por frase). Ver a decisão em §16.4.
+**Fase 2 — qualidade de voz:** o **Kokoro 82M** (Apache 2.0) roda **no cliente** via `kokoro-js` (WebGPU, fallback WASM) como motor opcional, **mas só para inglês** — o `kokoro-js` 1.2.1 registra apenas as 28 vozes em inglês; os `.bin` de outras línguas vêm no pacote mas `generate()` os rejeita (ver §16.4). O `kokoro-js` entrega áudio **por frase** e **não** expõe timestamps por palavra; o grifo é dirigido por uma **estimativa de tempo por palavra** (proporcional ao tamanho, sincronizada à posição do áudio) — aproximado, **sem** forced alignment. Para **português** a voz natural segue **em aberto**: hoje a voz neural do Edge (Web Speech) já agrada; o candidato offline é o **Piper** (vozes pt-BR reais). Ver §16.4.
 
 **Servidor é opcional.** Com o Kokoro no navegador, a Fase 2 não exige um worker. Um worker self-hospedado (rodando o mesmo Kokoro) só entra se quisermos **cachear o áudio entre dispositivos** e aplicar a dedup por hash (§16.1) e o streaming por capítulo (§16.2) — otimizações, não pré-requisitos.
 
@@ -154,7 +154,7 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 | Fase | Foco | Entregas | Custo |
 | --- | --- | --- | --- |
 | **1 — MVP** | Validar a experiência | Login, upload, biblioteca, leitor com TTS e grifo no navegador, progresso salvo | Spark ($0) |
-| **2 — Qualidade de voz** | Narração natural | **Kokoro 82M no navegador** (`kokoro-js`): voz PT-BR natural, offline; grifo por estimativa de tempo (sem alignment). Opcional: worker self-host p/ cache entre dispositivos, **dedup por hash** e **streaming por capítulo** — ver §16 | Spark ($0); worker opcional ($0) |
+| **2 — Qualidade de voz** | Narração natural | **Kokoro 82M no navegador** (`kokoro-js`): voz natural offline **só para inglês**; grifo por estimativa (sem alignment). **PT natural em aberto** (Edge agora, Piper candidato — §16.4). Opcional: worker self-host p/ cache, **dedup por hash** e **streaming por capítulo** — ver §16 | Spark ($0); worker opcional ($0) |
 | **3 — Extras** | Ampliar o alcance | Tradução (LibreTranslate), download de áudio offline, OCR de PDF escaneado (Tesseract), melhorias mobile | Spark + worker ($0) |
 
 ## 12. Riscos e mitigações
@@ -162,7 +162,7 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 | Risco | Impacto | Mitigação |
 | --- | --- | --- |
 | Cloud Functions não existe no Spark | Sem back-end gerenciado para TTS no MVP | Fase 1 processa no navegador; Fase 2 usa worker open source self-hospedado, sem Blaze |
-| Voz da Web Speech API é robótica | Experiência menos agradável | Aceitável para validar UX; Fase 2 troca por **Kokoro 82M** no navegador (voz PT-BR natural, Apache 2.0) |
+| Voz da Web Speech API é robótica | Experiência menos agradável | Voz neural do Edge já resolve em PT (Web Speech); **Kokoro** no navegador cobre inglês. PT natural offline (Piper) segue em aberto — §16.4 |
 | Grifo sem timepoints pode dessincronizar | Palavra grifada atrasa/adianta | Fase 1 usa o evento `boundary`; Fase 2 **estima** o tempo por palavra pela duração do áudio da frase (sem forced alignment) — aproximado; refinar se a lib passar a expor timestamps reais |
 | Inferência do Kokoro pesada em dispositivo fraco | Áudio lento/trava no celular | WebGPU quando disponível; gerar as próximas frases em buffer; cair pra Web Speech se o device não aguentar |
 | PDF escaneado (imagem) não tem texto | Extração falha | Detectar e avisar; OCR (Tesseract, open source) fica para a Fase 3 |
@@ -180,7 +180,7 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 
 ## 14. Questões em aberto
 
-- **Qual voz do Kokoro para PT-BR?** Testar as vozes PT-BR (ex.: `pf_dora`, `pm_alex`, `pm_santa`) ouvindo de verdade e confirmar os IDs no model card atual, que diverge entre fontes.
+- **Voz natural em português?** Kokoro não resolve (inglês-only via `kokoro-js` — §16.4). Decidir entre manter só a voz neural do Edge (Web Speech) ou investir no **Piper** (pt-BR real, offline, mas reabre o forced alignment para o grifo).
 - **Precisa do worker?** Só se formos cachear áudio entre dispositivos (§16). Se sim: máquina local ou VPS always-free (ex.: Oracle Cloud Free Tier); o Kaggle **não** serve (sessões ~12h, desliga por inatividade, sem conexão de entrada, AUP proíbe "server farming").
 - **Desempenho do Kokoro no cliente:** medir tempo de geração em CPU/WASM vs. WebGPU em celular mediano; definir quanto gerar em buffer à frente e o limiar para cair pra Web Speech.
 - **Retenção de áudio gerado:** por quanto tempo guardar os `.mp3` no Storage para controlar espaço?
@@ -259,21 +259,18 @@ Em vez de processar o livro inteiro antes de liberar, o worker divide em capítu
 
 **Onde:** versão leve possível já na **Fase 1** (o `pdf.js` no navegador expõe as posições que hoje descartamos em `extract.ts`); versão robusta na **Fase 2** (worker com `pypdf`, comparando páginas com mais contexto). Em ambos, entra **antes** do `buildChunks()` — limpa o texto cru, depois segmenta em frases.
 
-### 16.4 Decisão de voz (Fase 2): Kokoro 82M no navegador
+### 16.4 Decisão de voz (Fase 2): Kokoro é inglês-only; PT em aberto
 
-**Decisão:** a voz natural da Fase 2 será o **Kokoro 82M** rodando **no navegador** via `kokoro-js` (WebGPU, fallback WASM), substituindo o plano original de **Piper + aeneas num worker self-hospedado**.
+**Correção (2026-12-09):** a avaliação anterior assumiu que o Kokoro via `kokoro-js` falava PT-BR. **Falso.** Testado em runtime: `kokoro-js` 1.2.1 registra só **28 vozes, todas em inglês** (`af_*`/`am_*` EUA, `bf_*`/`bm_*` Reino Unido). Os `.bin` pt (`pf_dora`, `pm_alex`, `pm_santa`) **existem na pasta do pacote**, mas não estão no registro `VOICES`, então `generate()` lança `Voice "pf_dora" not found`. Ou seja: **via `kokoro-js`, Kokoro não fala português.**
 
-**Por quê (avaliado contra TTS open source atuais — Kokoro, Chatterbox, Magpie, Maya1, Zonos):**
-- **PT-BR + Apache 2.0** (uso comercial liberado), vozes `pf_dora` / `pm_alex` / `pm_santa`.
-- **Roda no cliente**, sem GPU e sem servidor — alinhado ao cenário sem orçamento. Os concorrentes de nota alta (Chatterbox, Magpie, Zonos) exigem GPU na prática; Maya1 é só inglês.
-- **Grifo sem forced alignment:** o `kokoro-js` não expõe timestamps por palavra, então o tempo de cada palavra é **estimado** no navegador (proporcional ao tamanho, sincronizado à reprodução). Aproximado, mas dispensa aeneas/WhisperX. Se a lib/modelo passar a expor timestamps reais, é só trocar a estimativa (`shortcut` marcado em `kokoro.ts`).
-- **Offline** → acaba a latência de rede por frase (problema das vozes online do Edge na Fase 1).
+**Decisão:** o Kokoro entra como motor opcional **só para livros em inglês** (voz natural, offline). Já implementado (`kokoro.ts` + seletor no Reader), com 3 vozes en-US/en-GB.
 
-**O que muda no plano:**
-- Piper, aeneas e WhisperX saem de cena.
-- O **worker deixa de ser obrigatório**; vira otimização opcional (§16.1 dedup, §16.2 streaming) só para cache de áudio entre dispositivos, rodando o mesmo Kokoro server-side.
-- A arquitetura continua "tudo no cliente", como a Fase 1 — só troca o motor de voz.
+**Para português (o caso principal), a voz natural fica em aberto:**
+- **Agora:** voz neural do Edge via Web Speech — o usuário já a achou "excelente". Limitação: boa só no Edge/online, não no Chrome offline.
+- **Candidato offline:** **Piper** (vozes pt-BR reais, MIT) rodando no navegador (WASM) — o plano original. Reabre a necessidade de forced alignment (aeneas/WhisperX) para o grifo, já que Piper também não dá timestamps por palavra. Não decidido.
+
+**Grifo:** onde há Kokoro (inglês), o tempo por palavra é **estimado** (proporcional ao tamanho, sincronizado à reprodução) — `kokoro-js` não expõe timestamps. `shortcut` marcado em `kokoro.ts`.
 
 **Riscos / a validar:**
-- **Qualidade subjetiva:** ouvir as vozes PT-BR antes de fechar; confirmar IDs no model card.
-- **Custo no cliente:** download do modelo (~80–300 MB, cacheado) e inferência pesada em CPU/WASM; usar WebGPU quando houver e gerar as próximas frases em buffer. Fallback pra Web Speech em device fraco.
+- **Custo no cliente:** download do modelo (~300 MB em fp32/WebGPU, cacheado) e inferência pesada em CPU/WASM; usar WebGPU quando houver e gerar as próximas frases em buffer. Fallback pra Web Speech em device fraco.
+- **PT natural ainda não resolvido** — definir entre manter só o Edge ou investir no Piper.

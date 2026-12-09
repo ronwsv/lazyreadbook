@@ -1,10 +1,8 @@
 import type { KokoroTTS } from 'kokoro-js';
 
-// Vozes curadas (pt-BR primeiro). IDs conferidos em node_modules/kokoro-js/voices.
+// kokoro-js só registra vozes em INGLÊS (VOICES tem 28, todas en); os .bin pt
+// existem na pasta mas generate() os rejeita. Por isso o Kokoro aqui é inglês-only.
 export const KOKORO_VOICES = [
-	{ id: 'pf_dora', label: 'Dora — PT-BR (F)' },
-	{ id: 'pm_alex', label: 'Alex — PT-BR (M)' },
-	{ id: 'pm_santa', label: 'Santa — PT-BR (M)' },
 	{ id: 'af_heart', label: 'Heart — EN-US (F)' },
 	{ id: 'am_michael', label: 'Michael — EN-US (M)' },
 	{ id: 'bf_emma', label: 'Emma — EN-GB (F)' }
