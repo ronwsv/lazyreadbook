@@ -37,12 +37,24 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 1rem 1.5rem;
-		border-bottom: 1px solid #eee;
+		background: var(--surface);
+		border-bottom: 1px solid var(--border);
 	}
 	.brand {
 		font-weight: 700;
 		text-decoration: none;
-		color: inherit;
+		color: var(--accent);
+	}
+	header button {
+		padding: 0.4rem 0.9rem;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		background: var(--surface);
+		color: var(--text);
+	}
+	header button:hover {
+		border-color: var(--accent);
+		color: var(--accent);
 	}
 	main {
 		padding: 1.5rem;

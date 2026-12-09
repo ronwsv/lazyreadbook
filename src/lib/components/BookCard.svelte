@@ -15,13 +15,21 @@
 		flex-direction: column;
 		gap: 0.5rem;
 		padding: 1rem;
-		border: 1px solid #e5e5e5;
-		border-radius: 10px;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 12px;
 		text-decoration: none;
 		color: inherit;
+		box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+		transition:
+			box-shadow 0.15s,
+			border-color 0.15s,
+			transform 0.15s;
 	}
 	.card:hover {
-		border-color: #ff6b35;
+		border-color: var(--accent);
+		box-shadow: 0 6px 16px rgba(59, 91, 219, 0.12);
+		transform: translateY(-2px);
 	}
 	.status {
 		font-size: 0.8rem;
@@ -29,9 +37,9 @@
 		opacity: 0.7;
 	}
 	.status-ready {
-		color: #27ae60;
+		color: var(--good);
 	}
 	.status-error {
-		color: #c0392b;
+		color: var(--bad);
 	}
 </style>

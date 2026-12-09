@@ -40,11 +40,15 @@
 		font-size: 1rem;
 		border: 0;
 		border-radius: 8px;
-		background: #ff6b35;
+		background: var(--accent);
 		color: #fff;
 		cursor: pointer;
+		transition: background 0.15s;
+	}
+	button:hover {
+		background: var(--accent-hover);
 	}
 	.error {
-		color: #c0392b;
+		color: var(--bad);
 	}
 </style>

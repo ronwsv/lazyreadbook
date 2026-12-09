@@ -39,21 +39,22 @@
 	.uploader label {
 		display: block;
 		padding: 2rem;
-		border: 2px dashed #ccc;
+		background: var(--surface);
+		border: 2px dashed var(--border);
 		border-radius: 12px;
 		text-align: center;
 		cursor: pointer;
 		transition: all 0.2s;
 	}
 	.uploader label:hover {
-		border-color: #ff6b35;
-		background: #fff8f5;
+		border-color: var(--accent);
+		background: var(--accent-soft);
 	}
 	.uploading {
 		opacity: 0.6;
 		cursor: wait;
 	}
 	.error {
-		color: #c0392b;
+		color: var(--bad);
 	}
 </style>

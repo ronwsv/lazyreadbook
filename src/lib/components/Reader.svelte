@@ -449,7 +449,7 @@
 		top: 0;
 		background: var(--bg, #fff);
 		padding: 0.5rem 0 1rem;
-		border-bottom: 1px solid #eee;
+		border-bottom: 1px solid var(--border);
 	}
 	.controls {
 		display: flex;
@@ -461,9 +461,12 @@
 		padding: 0.4rem 0.9rem;
 		border: 0;
 		border-radius: 6px;
-		background: #ff6b35;
+		background: var(--accent);
 		color: #fff;
 		cursor: pointer;
+	}
+	.controls button:hover:not(:disabled) {
+		background: var(--accent-hover);
 	}
 	.controls button:disabled {
 		opacity: 0.5;
@@ -483,8 +486,8 @@
 	.headers {
 		margin: 1rem 0 0;
 		padding: 0.6rem 0.9rem;
-		background: #fff7ed;
-		border: 1px solid #ffd9b3;
+		background: var(--accent-soft);
+		border: 1px solid var(--border);
 		border-radius: 8px;
 		font-size: 0.9rem;
 	}
@@ -519,9 +522,9 @@
 		margin: 0 0 1.2rem;
 	}
 	.cur {
-		background: #ffe08a;
+		background: var(--highlight);
 		border-radius: 3px;
-		box-shadow: 0 0 0 2px #ffe08a;
+		box-shadow: 0 0 0 2px var(--highlight);
 	}
 	.pager {
 		display: flex;
@@ -532,10 +535,14 @@
 	}
 	.pager button {
 		padding: 0.4rem 0.9rem;
-		border: 1px solid #ddd;
+		border: 1px solid var(--border);
 		border-radius: 6px;
-		background: #fff;
+		background: var(--surface);
 		cursor: pointer;
+	}
+	.pager button:hover:not(:disabled) {
+		border-color: var(--accent);
+		color: var(--accent);
 	}
 	.pager button:disabled {
 		opacity: 0.4;
@@ -545,6 +552,6 @@
 		opacity: 0.6;
 	}
 	.error {
-		color: #c0392b;
+		color: var(--bad);
 	}
 </style>

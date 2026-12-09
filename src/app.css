@@ -1,4 +1,18 @@
 :root {
+	/* paleta "Azure" (design Stitch): acento índigo + superfícies claras */
+	--accent: #3b5bdb;
+	--accent-hover: #2f49b8;
+	--accent-soft: #eef1fc;
+	--bg: #f5f7fc;
+	--surface: #ffffff;
+	--border: #e6e8f0;
+	--text: #1a1a2e;
+	--muted: #6b7280;
+	--good: #27ae60;
+	--bad: #c0392b;
+	/* grifo da frase atual: mantém o tom quente do design */
+	--highlight: #ffe08a;
+
 	font-family:
 		system-ui,
 		-apple-system,
@@ -6,7 +20,7 @@
 		Roboto,
 		sans-serif;
 	line-height: 1.5;
-	color: #1a1a1a;
+	color: var(--text);
 }
 
 * {
@@ -15,10 +29,12 @@
 
 body {
 	margin: 0;
+	background: var(--bg);
+	color: var(--text);
 }
 
 a {
-	color: #ff6b35;
+	color: var(--accent);
 }
 
 button {
