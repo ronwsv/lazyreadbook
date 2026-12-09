@@ -13,11 +13,15 @@
 			`linear-gradient(135deg, hsl(${h1} 68% 60%), hsl(${h2} 62% 44%))`
 		);
 	});
-	const initial = $derived(book.title.match(/\p{L}|\p{N}/u)?.[0].toUpperCase() ?? '?');
 </script>
 
 <a class="card" href={`/reader/${book.id}`}>
-	<div class="cover" style="background:{cover}"><span>{initial}</span></div>
+	<div class="cover" style="background:{cover}">
+		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+			<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H5.5A1.5 1.5 0 0 1 4 18.5z" />
+			<path d="M8 3v17" />
+		</svg>
+	</div>
 	<div class="meta">
 		<strong>{book.title}</strong>
 		<span class="status status-{book.status}">{book.status}</span>
@@ -51,12 +55,12 @@
 		align-items: center;
 		justify-content: center;
 	}
-	.cover span {
-		font-size: 2.75rem;
-		font-weight: 800;
+	.cover svg {
+		width: 3rem;
+		height: 3rem;
 		color: #fff;
 		opacity: 0.9;
-		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+		filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.18));
 	}
 	.meta {
 		display: flex;
