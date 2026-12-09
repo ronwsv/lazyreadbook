@@ -105,7 +105,7 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 
 **Fase 1 — tudo no navegador (Spark):** `pdf.js` extrai o texto, a Web Speech API (`speechSynthesis`) narra e o evento `boundary` dirige o grifo. Zero custo de back-end.
 
-**Fase 2 — qualidade de voz (Kokoro 82M no navegador):** a geração de voz passa a usar o **Kokoro 82M** (Apache 2.0) rodando **no cliente** via `kokoro-js` (WebGPU, com fallback WASM), com voz PT-BR natural. O build `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped` entrega **timestamps por palavra junto com o áudio**, então o grifo fica preciso **sem** etapa de forced alignment (aeneas/WhisperX deixam de ser necessários). Continua tudo no cliente, como na Fase 1 — só troca a Web Speech robótica por uma voz boa, offline (sem latência de rede por frase). Ver a decisão em §16.4.
+**Fase 2 — qualidade de voz (Kokoro 82M no navegador):** a geração de voz passa a usar o **Kokoro 82M** (Apache 2.0) rodando **no cliente** via `kokoro-js` (WebGPU, com fallback WASM), com voz PT-BR natural. O `kokoro-js` entrega áudio **por frase**, mas **não** expõe timestamps por palavra; o grifo é dirigido por uma **estimativa de tempo por palavra** (proporcional ao tamanho de cada palavra, sincronizada à posição de reprodução do áudio) — aproximado, porém **sem** forced alignment (aeneas/WhisperX seguem dispensados). Continua tudo no cliente, como na Fase 1 — só troca a Web Speech robótica por uma voz boa, offline (sem latência de rede por frase). Ver a decisão em §16.4.
 
 **Servidor é opcional.** Com o Kokoro no navegador, a Fase 2 não exige um worker. Um worker self-hospedado (rodando o mesmo Kokoro) só entra se quisermos **cachear o áudio entre dispositivos** e aplicar a dedup por hash (§16.1) e o streaming por capítulo (§16.2) — otimizações, não pré-requisitos.
 
@@ -129,7 +129,7 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 
 **Subcoleção `books/{bookId}/progress/{uid}`** — posição de leitura: `wordIndex`, `paragraphIndex`, `updatedAt`.
 
-**Fase 2 — timing do grifo:** os **timestamps por palavra vêm do próprio Kokoro** (build ONNX-timestamped), gerados no navegador junto com o áudio — não precisam ser persistidos no Firestore nem de forced alignment. Só quando houver o worker de cache (§16), o áudio e seus timestamps são guardados por `contentHash` (ver §16.1), não por usuário.
+**Fase 2 — timing do grifo:** como o `kokoro-js` não dá timestamps, o grifo usa uma **estimativa por palavra** calculada no navegador a partir da duração do áudio da frase — nada é persistido no Firestore. Só quando houver o worker de cache (§16), o áudio é guardado por `contentHash` (ver §16.1), não por usuário.
 
 ## 10. Fluxos de usuário
 
@@ -154,7 +154,7 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 | Fase | Foco | Entregas | Custo |
 | --- | --- | --- | --- |
 | **1 — MVP** | Validar a experiência | Login, upload, biblioteca, leitor com TTS e grifo no navegador, progresso salvo | Spark ($0) |
-| **2 — Qualidade de voz** | Narração natural e grifo preciso | **Kokoro 82M no navegador** (`kokoro-js`): voz PT-BR natural + timestamps por palavra (grifo preciso), offline. Opcional: worker self-host p/ cache entre dispositivos, **dedup por hash** e **streaming por capítulo** — ver §16 | Spark ($0); worker opcional ($0) |
+| **2 — Qualidade de voz** | Narração natural | **Kokoro 82M no navegador** (`kokoro-js`): voz PT-BR natural, offline; grifo por estimativa de tempo (sem alignment). Opcional: worker self-host p/ cache entre dispositivos, **dedup por hash** e **streaming por capítulo** — ver §16 | Spark ($0); worker opcional ($0) |
 | **3 — Extras** | Ampliar o alcance | Tradução (LibreTranslate), download de áudio offline, OCR de PDF escaneado (Tesseract), melhorias mobile | Spark + worker ($0) |
 
 ## 12. Riscos e mitigações
@@ -163,7 +163,7 @@ O MVP (Semanas 1–4) entrega o fluxo completo de ponta a ponta, com **processam
 | --- | --- | --- |
 | Cloud Functions não existe no Spark | Sem back-end gerenciado para TTS no MVP | Fase 1 processa no navegador; Fase 2 usa worker open source self-hospedado, sem Blaze |
 | Voz da Web Speech API é robótica | Experiência menos agradável | Aceitável para validar UX; Fase 2 troca por **Kokoro 82M** no navegador (voz PT-BR natural, Apache 2.0) |
-| Grifo sem timepoints pode dessincronizar | Palavra grifada atrasa/adianta | Fase 1 usa o evento `boundary`; Fase 2 usa os **timestamps por palavra do Kokoro** (build ONNX-timestamped), sem forced alignment |
+| Grifo sem timepoints pode dessincronizar | Palavra grifada atrasa/adianta | Fase 1 usa o evento `boundary`; Fase 2 **estima** o tempo por palavra pela duração do áudio da frase (sem forced alignment) — aproximado; refinar se a lib passar a expor timestamps reais |
 | Inferência do Kokoro pesada em dispositivo fraco | Áudio lento/trava no celular | WebGPU quando disponível; gerar as próximas frases em buffer; cair pra Web Speech se o device não aguentar |
 | PDF escaneado (imagem) não tem texto | Extração falha | Detectar e avisar; OCR (Tesseract, open source) fica para a Fase 3 |
 | Arquivos grandes travam o navegador | Lentidão/erro | Limitar tamanho de upload (ex.: 20 MB) e paginar o texto |
@@ -266,7 +266,7 @@ Em vez de processar o livro inteiro antes de liberar, o worker divide em capítu
 **Por quê (avaliado contra TTS open source atuais — Kokoro, Chatterbox, Magpie, Maya1, Zonos):**
 - **PT-BR + Apache 2.0** (uso comercial liberado), vozes `pf_dora` / `pm_alex` / `pm_santa`.
 - **Roda no cliente**, sem GPU e sem servidor — alinhado ao cenário sem orçamento. Os concorrentes de nota alta (Chatterbox, Magpie, Zonos) exigem GPU na prática; Maya1 é só inglês.
-- **Timestamps por palavra saem do próprio modelo** (build `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`) → grifo preciso **sem forced alignment**. Isso **elimina** a etapa aeneas/WhisperX do plano antigo.
+- **Grifo sem forced alignment:** o `kokoro-js` não expõe timestamps por palavra, então o tempo de cada palavra é **estimado** no navegador (proporcional ao tamanho, sincronizado à reprodução). Aproximado, mas dispensa aeneas/WhisperX. Se a lib/modelo passar a expor timestamps reais, é só trocar a estimativa (`shortcut` marcado em `kokoro.ts`).
 - **Offline** → acaba a latência de rede por frase (problema das vozes online do Edge na Fase 1).
 
 **O que muda no plano:**
