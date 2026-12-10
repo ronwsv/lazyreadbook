@@ -25,3 +25,6 @@ vite.config.ts.timestamp-*
 
 # Skills instaladas localmente (ferramenta do agente, não fonte do projeto)
 .agents/
+
+# Cache de deploy do Firebase
+.firebase/
