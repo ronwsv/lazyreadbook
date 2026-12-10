@@ -41,9 +41,13 @@ export async function saveHeaders(bookId: string, skipKeys: string[]): Promise<v
 	await setDoc(doc(db, 'books', bookId), { skipHeaders: skipKeys }, { merge: true });
 }
 
-/** Grava o total de palavras do livro (denominador da % de progresso na home). */
-export async function saveTotalWords(bookId: string, total: number): Promise<void> {
-	await setDoc(doc(db, 'books', bookId), { totalWords: total }, { merge: true });
+/** Grava metadados da extração: total de palavras (% de progresso) e de páginas (card). */
+export async function saveExtractMeta(
+	bookId: string,
+	totalWords: number,
+	totalPages: number
+): Promise<void> {
+	await setDoc(doc(db, 'books', bookId), { totalWords, totalPages }, { merge: true });
 }
 
 /** Salva a posição de leitura em books/{bookId}/progress/{uid}. */

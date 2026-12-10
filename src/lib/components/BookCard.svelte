@@ -1,21 +1,21 @@
 <script lang="ts">
 	import type { Book } from '#lib/types';
-	import { bookCover } from '#lib/cover';
+	import { coverArt } from '#lib/coverArt';
 
-	let { book }: { book: Book } = $props();
-	const cover = $derived(bookCover(book.title));
+	let { book, pct = null }: { book: Book; pct?: number | null } = $props();
+	const art = $derived(coverArt(book.title));
+	const kind = $derived(book.mimeType.includes('pdf') ? 'PDF' : 'TXT');
 </script>
 
 <a class="card" href={`/book/${book.id}`}>
-	<div class="cover" style="background:{cover}">
-		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-			<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H5.5A1.5 1.5 0 0 1 4 18.5z" />
-			<path d="M8 3v17" />
-		</svg>
-	</div>
-	<div class="meta">
-		<strong>{book.title}</strong>
-		<span class="status status-{book.status}">{book.status}</span>
+	<div class="cover"><img src={art} alt="" /></div>
+	<span class="eyebrow">{kind}</span>
+	<strong class="title">{book.title}</strong>
+	<div class="foot">
+		<span>{book.totalPages ? `${book.totalPages} pág.` : ''}</span>
+		{#if pct !== null}
+			<span class={pct >= 100 ? 'done' : 'pct'}>{pct >= 100 ? 'Concluído' : `${pct}%`}</span>
+		{/if}
 	</div>
 </a>
 
@@ -23,10 +23,10 @@
 	.card {
 		display: flex;
 		flex-direction: column;
+		padding: 0.9rem;
 		background: var(--surface);
 		border: 1px solid var(--border);
-		border-radius: 12px;
-		overflow: hidden;
+		border-radius: 14px;
 		text-decoration: none;
 		color: inherit;
 		box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
@@ -37,37 +37,44 @@
 	}
 	.card:hover {
 		border-color: var(--accent);
-		box-shadow: 0 6px 16px rgba(59, 91, 219, 0.12);
+		box-shadow: 0 10px 24px rgba(59, 91, 219, 0.14);
 		transform: translateY(-2px);
 	}
 	.cover {
-		height: 130px;
+		aspect-ratio: 3 / 4;
+		border-radius: 8px;
+		overflow: hidden;
+		margin-bottom: 0.85rem;
+		box-shadow: 0 8px 20px rgba(30, 42, 86, 0.14);
+	}
+	.cover img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+	}
+	.eyebrow {
+		font-size: 0.72rem;
+		color: var(--accent);
+	}
+	.title {
+		margin: 0.15rem 0 0;
+		font-size: 0.98rem;
+		line-height: 1.25;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.foot {
 		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-	.cover svg {
-		width: 3rem;
-		height: 3rem;
-		color: #fff;
-		opacity: 0.9;
-		filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.18));
-	}
-	.meta {
-		display: flex;
-		flex-direction: column;
-		gap: 0.4rem;
-		padding: 0.85rem 1rem 1rem;
-	}
-	.status {
+		justify-content: space-between;
+		margin-top: 0.7rem;
 		font-size: 0.8rem;
-		text-transform: uppercase;
-		opacity: 0.7;
+		color: var(--muted);
 	}
-	.status-ready {
+	.done {
 		color: var(--good);
-	}
-	.status-error {
-		color: var(--bad);
 	}
 </style>

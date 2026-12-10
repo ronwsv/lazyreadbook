@@ -11,6 +11,8 @@
 	let search = $state('');
 	// livro lido mais recentemente (hero "continue"); pct null quando o total ainda não foi gravado
 	let cont = $state<{ book: Book; pct: number | null } | null>(null);
+	// % de progresso por livro, para o rodapé de cada card
+	let pctById = $state<Record<string, number>>({});
 
 	const filtered = $derived(
 		search.trim()
@@ -34,6 +36,13 @@
 							.catch(() => ({ bk, p: null }))
 					)
 				);
+				// % por livro (precisa do total gravado pelo leitor)
+				const map: Record<string, number> = {};
+				for (const { bk, p } of progs) {
+					if (p && p.wordIndex > 0 && bk.totalWords)
+						map[bk.id] = Math.min(100, Math.round(((p.wordIndex + 1) / bk.totalWords) * 100));
+				}
+				pctById = map;
 				const read = progs
 					.filter((x) => x.p && x.p.wordIndex > 0)
 					.sort((a, z) => (z.p!.updatedAt?.toMillis() ?? 0) - (a.p!.updatedAt?.toMillis() ?? 0));
@@ -97,7 +106,7 @@
 	{:else}
 		<div class="grid">
 			{#each filtered as book (book.id)}
-				<BookCard {book} />
+				<BookCard {book} pct={pctById[book.id] ?? null} />
 			{/each}
 		</div>
 	{/if}
