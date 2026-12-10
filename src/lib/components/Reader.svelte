@@ -47,7 +47,10 @@
 	let modelProgress = $state(0);
 	let audioEl: HTMLAudioElement | null = null;
 	let curBounds: { g: number; start: number }[] = [];
-	let nextGen: Promise<{ url: string; duration: number }> | null = null;
+	// buffer de áudio pré-gerado, algumas frases à frente: uma frase longa cobre a
+	// geração de várias curtas, então não há silêncio entre frases (tira as paradas)
+	const AUDIO_LOOKAHEAD = 3;
+	let genBuf: { idx: number; p: Promise<{ url: string; duration: number }> }[] = [];
 	let rafId = 0;
 
 	const uid = $derived($currentUser?.uid ?? '');
@@ -283,7 +286,23 @@
 		audioEl?.pause();
 		audioEl = null;
 		cancelAnimationFrame(rafId);
-		nextGen = null;
+		for (const e of genBuf) e.p.then((r) => URL.revokeObjectURL(r.url)).catch(() => {});
+		genBuf = [];
+	}
+
+	// mantém o buffer cheio, gerando as próximas frases à frente da que toca. Em
+	// CADEIA (cada geração só começa quando a anterior termina): inferência em CPU
+	// usa todos os núcleos, então gerar em paralelo causa contenção e fica mais lento
+	// que o tempo real; serializado, cada clipe sai a ~1,6× e o buffer fica à frente.
+	function fillBuf() {
+		if (!gen) return;
+		while (genBuf.length < AUDIO_LOOKAHEAD) {
+			const idx = genBuf.length ? genBuf[genBuf.length - 1].idx + 1 : segIndex;
+			if (idx >= chunks.length) break;
+			const prev = genBuf.length ? genBuf[genBuf.length - 1].p : Promise.resolve(null);
+			const g = gen;
+			genBuf.push({ idx, p: prev.then(() => g(chunks[idx].text)) });
+		}
 	}
 
 	function kkTick() {
@@ -333,11 +352,11 @@
 		}
 		const myToken = ++token;
 		const seg = chunks[segIndex];
+		fillBuf();
 		let url: string, duration: number;
 		try {
-			const g = nextGen ?? gen(seg.text);
-			nextGen = null;
-			({ url, duration } = await g);
+			const entry = genBuf.find((e) => e.idx === segIndex);
+			({ url, duration } = await (entry ? entry.p : gen(seg.text)));
 		} catch (e) {
 			console.error(e);
 			error = engine === 'server' ? 'Falha ao gerar o áudio no servidor.' : 'Falha ao gerar o áudio (Kokoro).';
@@ -348,9 +367,8 @@
 			URL.revokeObjectURL(url);
 			return;
 		}
-		// pré-gera a próxima frase enquanto esta toca (tira o silêncio entre frases)
-		const next = chunks[segIndex + 1];
-		nextGen = next ? gen(next.text) : null;
+		genBuf = genBuf.filter((e) => e.idx > segIndex); // consumidas saem do buffer
+		fillBuf(); // repõe à frente enquanto esta toca
 
 		curBounds = wordBounds(seg.words, duration);
 		const el = new Audio(url);
