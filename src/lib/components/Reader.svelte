@@ -402,9 +402,15 @@
 		</div>
 		{#if pageCount > 1}
 			<nav class="pager">
-				<button onclick={() => goPage(-1)} disabled={viewPage === 0}>← Anterior</button>
+				<button class="pg" onclick={() => goPage(-1)} disabled={viewPage === 0}>
+					<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+					Anterior
+				</button>
 				<span class="pos">Página {viewPage + 1} de {pageCount}</span>
-				<button onclick={() => goPage(1)} disabled={viewPage >= pageCount - 1}>Próxima →</button>
+				<button class="pg" onclick={() => goPage(1)} disabled={viewPage >= pageCount - 1}>
+					Próxima
+					<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+				</button>
 			</nav>
 		{/if}
 	{/if}
@@ -506,22 +512,35 @@
 	.pager {
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		gap: 1rem;
+		justify-content: space-between;
 		padding: 0 0 3rem;
 	}
-	.pager button {
-		padding: 0.4rem 0.9rem;
+	.pg {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.6rem 1.1rem;
 		border: 1px solid var(--border);
-		border-radius: 6px;
+		border-radius: 12px;
 		background: var(--surface);
+		color: var(--text);
+		font-size: 0.9rem;
+		font-weight: 500;
+		box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
 		cursor: pointer;
+		transition:
+			border-color 0.15s,
+			color 0.15s,
+			box-shadow 0.15s,
+			transform 0.15s;
 	}
-	.pager button:hover:not(:disabled) {
+	.pg:hover:not(:disabled) {
 		border-color: var(--accent);
 		color: var(--accent);
+		box-shadow: 0 6px 16px rgba(59, 91, 219, 0.14);
+		transform: translateY(-1px);
 	}
-	.pager button:disabled {
+	.pg:disabled {
 		opacity: 0.4;
 		cursor: default;
 	}
