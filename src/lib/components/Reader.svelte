@@ -4,13 +4,21 @@
 	import {
 		extractDoc,
 		findRepeatedEdges,
+		suggestSkipPages,
 		lineKey,
 		buildChunks,
 		type Chunk,
 		type Word,
-		type Repeated
+		type Repeated,
+		type SkipSuggestion
 	} from '#lib/extract';
-	import { getProgress, saveProgress, saveHeaders, saveExtractMeta } from '#lib/firebase/firestore';
+	import {
+		getProgress,
+		saveProgress,
+		saveHeaders,
+		saveSkipPages,
+		saveExtractMeta
+	} from '#lib/firebase/firestore';
 	import { currentUser } from '#lib/stores/user';
 	import { wordBounds } from '#lib/audio';
 	import { synthesizeRemote } from '#lib/ttsServer';
@@ -28,6 +36,9 @@
 	let pages = $state<string[][]>([]);
 	let candidates = $state<Repeated[]>([]);
 	let skip = $state<Record<string, boolean>>({});
+	// páginas inteiras a pular: sugestões da heurística + o que o usuário marcar
+	let suggestions = $state<SkipSuggestion[]>([]);
+	let skipPage = $state<Record<number, boolean>>({});
 	let segIndex = $state(0);
 	let currentGlobal = $state(-1);
 	let viewPage = $state(0); // página do documento exibida (0-based)
@@ -123,6 +134,13 @@
 				skip = Object.fromEntries(
 					candidates.map((c) => [c.key, saved ? saved.includes(c.key) : true])
 				);
+				// páginas a pular: sugestões da heurística (só PDF); se o usuário já escolheu,
+				// honra a escolha salva, senão pré-marca as sugeridas
+				suggestions = book.mimeType.includes('pdf') ? suggestSkipPages(ps) : [];
+				const savedPages = book.skipPages;
+				skipPage = {};
+				if (savedPages) for (const p of savedPages) skipPage[p] = true;
+				else for (const s of suggestions) skipPage[s.page] = true;
 				rebuild();
 				if (!chunks.length) {
 					error = 'Não foi possível extrair texto — o PDF pode ser digitalizado (imagem). OCR virá na Fase 2.';
@@ -251,6 +269,7 @@
 		let g = 0;
 		let pid = 0;
 		pages.forEach((lines, page) => {
+			if (skipPage[page]) return; // página pulada: sem chunks (a narração passa por cima)
 			const text = lines.filter((l) => !skip[lineKey(l)]).join('\n');
 			const pc = buildChunks(text);
 			for (const c of pc) {
@@ -275,6 +294,40 @@
 		// persiste a escolha no livro (vale entre sessões)
 		saveHeaders(book.id, candidates.filter((c) => skip[c.key]).map((c) => c.key)).catch(() => {});
 	}
+
+	// páginas atualmente puladas (0-based, ordenadas), com o motivo sugerido quando houver
+	const reasonOf = $derived(new Map(suggestions.map((s) => [s.page, s.reason])));
+	const skippedPages = $derived(
+		Object.keys(skipPage)
+			.map(Number)
+			.filter((p) => skipPage[p])
+			.sort((a, b) => a - b)
+	);
+
+	// usuário marcou/desmarcou uma página inteira: reinicia (sem zerar o progresso) e persiste
+	function onSkipPagesChange() {
+		token++;
+		playing = false;
+		speechSynthesis.cancel();
+		audioStop();
+		segIndex = 0;
+		currentGlobal = -1;
+		rebuild();
+		saveSkipPages(book.id, skippedPages).catch(() => {});
+	}
+
+	function toggleCurrentPage() {
+		skipPage[viewPage] = !skipPage[viewPage];
+		onSkipPagesChange();
+	}
+
+	// linhas do painel: sugestões + páginas marcadas à mão, para revisar/corrigir num lugar só
+	const pageRows = $derived.by(() => {
+		const set = new Set<number>([...suggestions.map((s) => s.page), ...skippedPages]);
+		return [...set]
+			.sort((a, b) => a - b)
+			.map((page) => ({ page, reason: reasonOf.get(page) ?? 'Você marcou' }));
+	});
 
 	// --- motor por áudio gerado (servidor): buffer + grifo por duração ---
 	function audioStop() {
@@ -402,23 +455,46 @@
 		</details>
 	{/if}
 
+	{#if !loading && !error && pageCount > 1 && pageRows.length}
+		<details class="headers" open>
+			<summary>
+				{pageRows.length} página(s) sugeridas para pular — <strong>marcadas são puladas</strong> na leitura (use "Pular esta página" abaixo para outras)
+			</summary>
+			{#each pageRows as r (r.page)}
+				<label class="hrow">
+					<input type="checkbox" bind:checked={skipPage[r.page]} onchange={onSkipPagesChange} />
+					<span class="hsample">Página {r.page + 1}</span>
+					<span class="hmeta">{r.reason}</span>
+				</label>
+			{/each}
+		</details>
+	{/if}
+
 	{#if loading}
 		<p class="muted">Extraindo texto…</p>
 	{:else if error}
 		<p class="error">{error}</p>
 	{:else}
-		<div class="text" bind:this={container}>
-			{#each visibleParagraphs as p (p.paraId)}
-				<p>
-					{#each p.words as w (w.global)}<span class:cur={w.global === currentGlobal}
-							>{w.text}</span
-						>{' '}{/each}
-				</p>
-			{/each}
-			{#if !visibleParagraphs.length}
-				<p class="muted">(sem texto nesta página)</p>
-			{/if}
-		</div>
+		{#if skipPage[viewPage]}
+			<p class="skipnote">Esta página está sendo <strong>pulada</strong> na leitura.</p>
+			<div class="text skipped">
+				{#each pages[viewPage] as l}<p>{l}</p>{/each}
+				{#if !pages[viewPage]?.join('').trim()}<p class="muted">(sem texto nesta página)</p>{/if}
+			</div>
+		{:else}
+			<div class="text" bind:this={container}>
+				{#each visibleParagraphs as p (p.paraId)}
+					<p>
+						{#each p.words as w (w.global)}<span class:cur={w.global === currentGlobal}
+								>{w.text}</span
+							>{' '}{/each}
+					</p>
+				{/each}
+				{#if !visibleParagraphs.length}
+					<p class="muted">(sem texto nesta página)</p>
+				{/if}
+			</div>
+		{/if}
 		{#if pageCount > 1}
 			<nav class="pager">
 				<button class="pg" onclick={() => goPage(-1)} disabled={viewPage === 0}>
@@ -431,6 +507,10 @@
 					<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg>
 				</button>
 			</nav>
+			<label class="skiptoggle">
+				<input type="checkbox" checked={!!skipPage[viewPage]} onchange={toggleCurrentPage} />
+				Pular esta página na leitura
+			</label>
 		{/if}
 	{/if}
 </article>
@@ -508,6 +588,22 @@
 		opacity: 0.55;
 		font-size: 0.8rem;
 		white-space: nowrap;
+	}
+	.skipnote {
+		margin: 1rem 0 0;
+		padding: 0.5rem 0.8rem;
+		background: var(--accent-soft);
+		border: 1px dashed var(--border);
+		border-radius: 8px;
+		font-size: 0.9rem;
+	}
+	.text.skipped {
+		opacity: 0.5;
+	}
+	.skiptoggle {
+		justify-content: center;
+		margin: 0.5rem 0 0;
+		color: var(--muted);
 	}
 	.text {
 		font-size: 1.25rem;

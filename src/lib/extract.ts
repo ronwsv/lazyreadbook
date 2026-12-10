@@ -81,6 +81,60 @@ export function findRepeatedEdges(pages: string[][]): Repeated[] {
 	return all.filter((c) => !seen.has(c.key) && seen.add(c.key));
 }
 
+export type SkipSuggestion = { page: number; reason: string };
+
+const deburr = (s: string) =>
+	s
+		.normalize('NFD')
+		.replace(/[̀-ͯ]/g, '')
+		.toLowerCase();
+
+/**
+ * Motivo para sugerir pular a página inteira (front/back matter que não vale
+ * narrar), ou null. Reconhece ficha catalográfica/copyright, títulos de seção
+ * (sumário/índice/agradecimentos) em linha própria, e sumário sem título
+ * (muitas linhas terminando em número de página). Pura: testada.
+ */
+export function pageSkipReason(lines: string[]): string | null {
+	const joined = lines.join(' ');
+	const d = deburr(joined);
+	// sinais fortes de página de direitos/ficha (não aparecem em prosa comum;
+	// "copyright"/"printed in" sozinhos saíam em frases de exemplo → falso positivo)
+	if (
+		/\bisbn\b|all rights reserved|todos os direitos reservados|catalogacao na publicacao|dados internacionais de catalogacao|impresso no brasil/.test(
+			d
+		) ||
+		joined.includes('©')
+	)
+		return 'Ficha catalográfica / copyright';
+	for (const l of lines) {
+		const h = deburr(l).replace(/[^a-z ]/g, '').trim();
+		if (h === 'sumario' || h === 'indice' || h === 'contents' || h === 'table of contents')
+			return 'Sumário';
+		if (
+			h === 'agradecimentos' ||
+			h === 'agradecimento' ||
+			h.startsWith('acknowledgment') ||
+			h.startsWith('acknowledgement')
+		)
+			return 'Agradecimentos';
+	}
+	// sumário sem título: muitas linhas terminando em número de página
+	if (lines.filter((l) => /\s\d{1,4}$/.test(l.trim())).length >= 5) return 'Sumário';
+	return null;
+}
+
+/** Páginas sugeridas para pular (com o motivo), para o usuário confirmar/corrigir. */
+export function suggestSkipPages(pages: string[][]): SkipSuggestion[] {
+	const out: SkipSuggestion[] = [];
+	pages.forEach((lines, page) => {
+		if (!lines.join('').trim()) return;
+		const reason = pageSkipReason(lines);
+		if (reason) out.push({ page, reason });
+	});
+	return out;
+}
+
 /**
  * Extrai o documento como páginas de linhas. PDF via pdf.js (carregado sob
  * demanda), agrupando os itens por coordenada Y em linhas; senão, uma única

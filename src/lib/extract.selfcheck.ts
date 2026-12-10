@@ -1,6 +1,6 @@
 // Self-check de buildChunks e findRepeatedEdges. Rode: npx tsx src/lib/extract.selfcheck.ts
 import assert from 'node:assert/strict';
-import { buildChunks, findRepeatedEdges, lineKey, paginateText } from './extract';
+import { buildChunks, findRepeatedEdges, lineKey, paginateText, pageSkipReason } from './extract';
 
 // duas frases no mesmo parágrafo viram dois chunks, mesmo paraId
 const c = buildChunks('O rato roeu. A roupa do rei.\n\nFim.');
@@ -61,4 +61,23 @@ assert.ok(paged.slice(0, -1).every((p) => p.at(-1) === ''), 'quebra em linha em 
 const noBlank = paginateText([ 'p '.repeat(2000).trim() ].flatMap((l) => Array(5).fill(l)));
 assert.ok(noBlank.length > 1, 'sem linha em branco, quebra pelo cap');
 
-console.log('OK — buildChunks, findRepeatedEdges, paginateText');
+// --- pageSkipReason ---
+assert.equal(pageSkipReason(['Sumário', 'Capítulo 1', 'Capítulo 2']), 'Sumário'); // título em linha própria
+assert.equal(pageSkipReason(['Agradecimentos', 'Obrigado a todos...']), 'Agradecimentos');
+assert.equal(
+	pageSkipReason(['Editora Foo', 'ISBN 978-85-000-0000-0', 'Todos os direitos reservados']),
+	'Ficha catalográfica / copyright'
+);
+// sumário sem título: muitas linhas terminando em número
+assert.equal(
+	pageSkipReason(['Introdução 7', 'O começo 12', 'O meio 45', 'O fim 98', 'Apêndice 130']),
+	'Sumário'
+);
+// prosa comum não é sugerida
+assert.equal(pageSkipReason(['Era uma vez um gato', 'que corria pelo telhado.']), null);
+// palavra "copyright" solta numa frase de conteúdo NÃO dispara (era falso positivo)
+assert.equal(pageSkipReason(['O autor discute o copyright das músicas neste capítulo.']), null);
+// "agradecimento" no meio de uma frase não dispara (precisa ser linha-título)
+assert.equal(pageSkipReason(['Ele fez isso em agradecimento ao amigo e seguiu.']), null);
+
+console.log('OK — buildChunks, findRepeatedEdges, paginateText, pageSkipReason');

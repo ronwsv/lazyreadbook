@@ -57,6 +57,11 @@ export async function saveHeaders(bookId: string, skipKeys: string[]): Promise<v
 	await setDoc(doc(db, 'books', bookId), { skipHeaders: skipKeys }, { merge: true });
 }
 
+/** Persiste no livro quais páginas inteiras o usuário escolheu pular (0-based). */
+export async function saveSkipPages(bookId: string, pages: number[]): Promise<void> {
+	await setDoc(doc(db, 'books', bookId), { skipPages: pages }, { merge: true });
+}
+
 /** Grava metadados da extração: total de palavras (% de progresso) e de páginas (card). */
 export async function saveExtractMeta(
 	bookId: string,
