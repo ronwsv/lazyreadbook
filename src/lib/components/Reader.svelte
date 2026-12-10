@@ -12,7 +12,7 @@
 	} from '#lib/extract';
 	import { getProgress, saveProgress, saveHeaders, saveExtractMeta } from '#lib/firebase/firestore';
 	import { currentUser } from '#lib/stores/user';
-	import { loadKokoro, synthesize, wordBounds } from '#lib/kokoro';
+	import { wordBounds } from '#lib/audio';
 	import { synthesizeRemote } from '#lib/ttsServer';
 	import { loadPrefs, savePrefs } from '#lib/prefs';
 	import { listVoices } from '#lib/voices';
@@ -35,16 +35,11 @@
 	let rate = $state(prefs.rate ?? 1);
 	let container = $state<HTMLElement>();
 
-	// motor: Web Speech (padrão), Kokoro no navegador (inglês) ou servidor (pt-BR + sotaques)
-	let engine = $state<'webspeech' | 'kokoro' | 'server'>(
-		prefs.engine === 'kokoro' ? 'kokoro' : prefs.engine === 'server' ? 'server' : 'webspeech'
-	);
-	let kokoroVoice = $state(prefs.kokoroVoice ?? 'af_heart');
+	// motor: Web Speech (padrão) ou servidor (voz natural pt-BR + sotaques)
+	let engine = $state<'webspeech' | 'server'>(prefs.engine === 'server' ? 'server' : 'webspeech');
 	let serverVoice = $state(prefs.serverVoice ?? 'pf_dora');
 	// gera o áudio de um trecho conforme o motor ativo (buffer/grifo são comuns)
 	let gen: ((text: string) => Promise<{ url: string; duration: number }>) | null = null;
-	let modelLoading = $state(false);
-	let modelProgress = $state(0);
 	let audioEl: HTMLAudioElement | null = null;
 	let curBounds: { g: number; start: number }[] = [];
 	// buffer de áudio pré-gerado, algumas frases à frente: uma frase longa cobre a
@@ -102,7 +97,7 @@
 
 	// persiste as preferências de narração (por dispositivo) a cada mudança
 	$effect(() => {
-		savePrefs({ engine, voiceURI, kokoroVoice, serverVoice, rate });
+		savePrefs({ engine, voiceURI, serverVoice, rate });
 	});
 
 	// --- carrega o arquivo, extrai texto e retoma o progresso ---
@@ -281,7 +276,7 @@
 		saveHeaders(book.id, candidates.filter((c) => skip[c.key]).map((c) => c.key)).catch(() => {});
 	}
 
-	// --- motor Kokoro ---
+	// --- motor por áudio gerado (servidor): buffer + grifo por duração ---
 	function kkStop() {
 		audioEl?.pause();
 		audioEl = null;
@@ -324,24 +319,7 @@
 			rafId = requestAnimationFrame(kkTick);
 			return;
 		}
-		if (engine === 'kokoro') {
-			modelLoading = true;
-			let tts: Awaited<ReturnType<typeof loadKokoro>>;
-			try {
-				tts = await loadKokoro((p) => (modelProgress = p));
-			} catch (e) {
-				console.error(e);
-				error = 'Falha ao carregar o modelo de voz (Kokoro).';
-				playing = false;
-				modelLoading = false;
-				return;
-			}
-			modelLoading = false;
-			if (!playing) return; // parou durante o download
-			gen = (t) => synthesize(tts, t, kokoroVoice, rate);
-		} else {
-			gen = (t) => synthesizeRemote(t, serverVoice, rate, async () => $currentUser?.getIdToken());
-		}
+		gen = (t) => synthesizeRemote(t, serverVoice, rate, async () => $currentUser?.getIdToken());
 		playChunk();
 	}
 
@@ -359,7 +337,7 @@
 			({ url, duration } = await (entry ? entry.p : gen(seg.text)));
 		} catch (e) {
 			console.error(e);
-			error = engine === 'server' ? 'Falha ao gerar o áudio no servidor.' : 'Falha ao gerar o áudio (Kokoro).';
+			error = 'Falha ao gerar o áudio no servidor.';
 			playing = false;
 			return;
 		}
@@ -401,11 +379,9 @@
 				<input type="range" min="0.5" max="2" step="0.1" bind:value={rate} />
 			</label>
 
-			<span class="pos">🔊 {engine === 'kokoro' ? 'Kokoro' : engine === 'server' ? serverVoice : (voice?.name ?? 'voz padrão')}</span>
+			<span class="pos">🔊 {engine === 'server' ? serverVoice : (voice?.name ?? 'voz padrão')}</span>
 
-			{#if modelLoading}
-				<span class="pos">Carregando voz… {Math.round(modelProgress * 100)}%</span>
-			{:else if totalWords}
+			{#if totalWords}
 				<span class="pos">{Math.max(0, currentGlobal + 1)} / {totalWords}</span>
 			{/if}
 		</div>

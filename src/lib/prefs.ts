@@ -5,7 +5,6 @@ const KEY = 'lazybook:prefs';
 export type Prefs = {
 	engine?: string;
 	voiceURI?: string;
-	kokoroVoice?: string;
 	serverVoice?: string;
 	rate?: number;
 };

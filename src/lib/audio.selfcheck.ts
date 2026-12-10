@@ -1,6 +1,6 @@
-// Self-check de wordBounds. Rode: npx tsx src/lib/kokoro.selfcheck.ts
+// Self-check de wordBounds. Rode: npx tsx src/lib/audio.selfcheck.ts
 import assert from 'node:assert/strict';
-import { wordBounds } from './kokoro';
+import { wordBounds } from './audio';
 
 const ws = [
 	{ text: 'Oi', global: 0 }, // 2 chars

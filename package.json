@@ -27,7 +27,6 @@
 	},
 	"dependencies": {
 		"firebase": "^13.4.0",
-		"kokoro-js": "^1.2.1",
 		"pdfjs-dist": "^6.5.438"
 	}
 }

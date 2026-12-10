@@ -1,17 +1,15 @@
 <script lang="ts">
 	import { loadPrefs, savePrefs } from '#lib/prefs';
 	import { listVoices } from '#lib/voices';
-	import { KOKORO_VOICES } from '#lib/kokoro';
 	import { serverTtsEnabled, SERVER_VOICES } from '#lib/ttsServer';
 
 	// setup de narração (persistido por dispositivo; o player lê as mesmas prefs)
 	const prefs = loadPrefs();
 	const hasServer = serverTtsEnabled();
-	let engine = $state<'webspeech' | 'kokoro' | 'server'>(
-		prefs.engine === 'kokoro' ? 'kokoro' : prefs.engine === 'server' && hasServer ? 'server' : 'webspeech'
+	let engine = $state<'webspeech' | 'server'>(
+		prefs.engine === 'server' && hasServer ? 'server' : 'webspeech'
 	);
 	let voiceURI = $state(prefs.voiceURI ?? '');
-	let kokoroVoice = $state(prefs.kokoroVoice ?? 'af_heart');
 	let serverVoice = $state(prefs.serverVoice ?? 'pf_dora');
 	let voices = $state<SpeechSynthesisVoice[]>([]);
 
@@ -28,7 +26,7 @@
 
 	// salva sem apagar a velocidade (que o player gerencia)
 	$effect(() => {
-		savePrefs({ ...loadPrefs(), engine, voiceURI, kokoroVoice, serverVoice });
+		savePrefs({ ...loadPrefs(), engine, voiceURI, serverVoice });
 	});
 </script>
 
@@ -41,7 +39,6 @@
 			{#if hasServer}
 				<option value="server">Servidor (natural, pt-BR + sotaques)</option>
 			{/if}
-			<option value="kokoro">Kokoro (inglês, voz natural)</option>
 		</select>
 	</label>
 	{#if engine === 'server'}
@@ -49,15 +46,6 @@
 			Voz
 			<select bind:value={serverVoice}>
 				{#each SERVER_VOICES as v (v.id)}
-					<option value={v.id}>{v.label}</option>
-				{/each}
-			</select>
-		</label>
-	{:else if engine === 'kokoro'}
-		<label>
-			Voz
-			<select bind:value={kokoroVoice}>
-				{#each KOKORO_VOICES as v (v.id)}
 					<option value={v.id}>{v.label}</option>
 				{/each}
 			</select>

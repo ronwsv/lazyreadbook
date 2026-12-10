@@ -28,7 +28,7 @@ function audioDuration(url: string): Promise<number> {
 	});
 }
 
-/** Gera o áudio de um trecho no servidor. Mesmo contrato de kokoro.synthesize. */
+/** Gera o áudio de um trecho no servidor. Retorna URL do blob WAV e a duração em segundos. */
 export async function synthesizeRemote(
 	text: string,
 	voice: string,
