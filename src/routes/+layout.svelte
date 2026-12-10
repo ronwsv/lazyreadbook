@@ -21,9 +21,36 @@
 </svelte:head>
 
 <header>
-	<a href="/" class="brand">Lazy - Book</a>
+	<a href="/" class="brand">
+		<span class="logo" aria-hidden="true">
+			<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="1.7">
+				<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2z" />
+				<path d="M4 19.5A1.5 1.5 0 0 1 5.5 18H20" />
+			</svg>
+		</span>
+		<span class="brand-text">
+			<strong>Lazy Book</strong>
+			<small>Santuário de Leitura</small>
+		</span>
+	</a>
+
 	{#if $currentUser}
-		<button onclick={logout}>Sair</button>
+		<nav class="tabs">
+			<a href="/" class="tab" class:active={page.url.pathname === '/'}>Acervo</a>
+			<span class="tab disabled" title="Em breve">Leitura Ativa</span>
+			<span class="tab disabled" title="Em breve">Vozes & Áudio</span>
+		</nav>
+
+		<div class="right">
+			<a class="import" href="/">
+				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+					<path d="M12 3v12m0 0 4-4m-4 4-4-4" />
+					<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+				</svg>
+				Importar Texto
+			</a>
+			<button class="signout" onclick={logout}>Sair</button>
+		</div>
 	{/if}
 </header>
 
@@ -35,25 +62,92 @@
 	header {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		padding: 1rem 1.5rem;
+		gap: 1rem;
+		padding: 0.75rem 1.5rem;
 		background: var(--surface);
 		border-bottom: 1px solid var(--border);
 	}
 	.brand {
-		font-weight: 700;
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
 		text-decoration: none;
-		color: var(--accent);
-	}
-	header button {
-		padding: 0.4rem 0.9rem;
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--surface);
 		color: var(--text);
 	}
-	header button:hover {
-		border-color: var(--accent);
+	.logo {
+		display: grid;
+		place-items: center;
+		width: 38px;
+		height: 38px;
+		border-radius: 11px;
+		background: var(--accent);
+	}
+	.brand-text {
+		display: flex;
+		flex-direction: column;
+		line-height: 1.15;
+	}
+	.brand-text strong {
+		font-size: 1rem;
+	}
+	.brand-text small {
+		font-size: 0.72rem;
+		color: var(--muted);
+	}
+	/* nav central em pílulas */
+	.tabs {
+		margin: 0 auto;
+		display: flex;
+		gap: 0.15rem;
+		padding: 0.25rem;
+		background: var(--accent-soft);
+		border-radius: 999px;
+	}
+	.tab {
+		padding: 0.4rem 1rem;
+		border-radius: 999px;
+		font-size: 0.9rem;
+		text-decoration: none;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	.tab.active {
+		background: var(--surface);
+		color: var(--text);
+		font-weight: 600;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+	}
+	.tab.disabled {
+		cursor: default;
+	}
+	.right {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.import {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.5rem 1rem;
+		border-radius: 999px;
+		background: #1e2a56;
+		color: #fff;
+		text-decoration: none;
+		font-size: 0.9rem;
+	}
+	.import:hover {
+		background: #27356b;
+	}
+	.signout {
+		padding: 0.4rem 0.8rem;
+		border: 0;
+		background: transparent;
+		color: var(--muted);
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+	.signout:hover {
 		color: var(--accent);
 	}
 	main {
