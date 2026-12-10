@@ -2,6 +2,7 @@
 	import { currentUser } from '#lib/stores/user';
 	import { listBooks, getProgress } from '#lib/firebase/firestore';
 	import { coverArt } from '#lib/coverArt';
+	import { importOpen } from '#lib/stores/ui';
 	import FileUploader from '#lib/components/FileUploader.svelte';
 	import BookCard from '#lib/components/BookCard.svelte';
 	import type { Book } from '#lib/types';
@@ -88,7 +89,12 @@
 	</a>
 {/if}
 
-<FileUploader />
+{#if $importOpen}
+	<div class="import-panel">
+		<FileUploader />
+		<button class="cancel" onclick={() => importOpen.set(false)}>Cancelar</button>
+	</div>
+{/if}
 
 {#if loading}
 	<p class="empty">Carregando…</p>
@@ -209,6 +215,22 @@
 		background: var(--accent);
 		color: #fff;
 		font-size: 0.9rem;
+	}
+	.import-panel {
+		margin-bottom: 0.5rem;
+	}
+	.cancel {
+		display: block;
+		margin: 0.5rem auto 0;
+		padding: 0.3rem 0.8rem;
+		border: 0;
+		background: transparent;
+		color: var(--muted);
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+	.cancel:hover {
+		color: var(--accent);
 	}
 	.section {
 		margin: 1.75rem 0 1rem;

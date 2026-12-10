@@ -4,9 +4,16 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { currentUser, authReady } from '#lib/stores/user';
+	import { importOpen } from '#lib/stores/ui';
 	import { logout } from '#lib/firebase/auth';
 
 	let { children } = $props();
+
+	// revela o uploader na home (vai pra home antes, se estiver em outra rota)
+	function openImport() {
+		importOpen.set(true);
+		if (page.url.pathname !== '/') goto('/');
+	}
 
 	// Guarda de rota: sem usuário autenticado, manda para /login (exceto na própria /login).
 	$effect(() => {
@@ -42,13 +49,13 @@
 		</nav>
 
 		<div class="right">
-			<a class="import" href="/">
+			<button class="import" onclick={openImport}>
 				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
 					<path d="M12 3v12m0 0 4-4m-4 4-4-4" />
 					<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
 				</svg>
 				Importar Texto
-			</a>
+			</button>
 			<button class="signout" onclick={logout}>Sair</button>
 		</div>
 	{/if}
@@ -130,11 +137,14 @@
 		align-items: center;
 		gap: 0.4rem;
 		padding: 0.5rem 1rem;
+		border: 0;
 		border-radius: 999px;
 		background: #1e2a56;
 		color: #fff;
 		text-decoration: none;
+		font: inherit;
 		font-size: 0.9rem;
+		cursor: pointer;
 	}
 	.import:hover {
 		background: #27356b;
