@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { currentUser } from '#lib/stores/user';
 	import { listBooks, getProgress } from '#lib/firebase/firestore';
-	import { coverArt } from '#lib/coverArt';
+	import { bookCover } from '#lib/coverArt';
 	import { importOpen } from '#lib/stores/ui';
 	import FileUploader from '#lib/components/FileUploader.svelte';
 	import BookCard from '#lib/components/BookCard.svelte';
@@ -76,7 +76,7 @@
 
 {#if cont}
 	<a class="hero" href={`/reader/${cont.book.id}`}>
-		<div class="hero-cover"><img src={coverArt(cont.book.title)} alt="" /></div>
+		<div class="hero-cover"><img src={bookCover(cont.book)} alt="" /></div>
 		<div class="hero-body">
 			<span class="eyebrow">Continue de onde parou</span>
 			<h2>{cont.book.title}</h2>

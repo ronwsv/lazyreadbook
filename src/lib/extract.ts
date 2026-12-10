@@ -110,15 +110,43 @@ export function paginateText(lines: string[]): string[][] {
 	return pages.length ? pages : [lines];
 }
 
-export async function extractDoc(blob: Blob, mimeType: string): Promise<string[][]> {
-	if (!mimeType.includes('pdf')) return paginateText((await blob.text()).split(/\r?\n/));
-
+/** Carrega o PDF com o pdf.js (worker sob demanda). Compartilhado por extractDoc e renderPdfCover. */
+async function getPdf(blob: Blob) {
 	const pdfjs = await import('pdfjs-dist');
 	const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
 	pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-
 	const data = new Uint8Array(await blob.arrayBuffer());
-	const pdf = await pdfjs.getDocument({ data }).promise;
+	return pdfjs.getDocument({ data }).promise;
+}
+
+/**
+ * Renderiza a 1ª página do PDF (= capa) como JPEG data URL de ~300px de largura.
+ * null se não for PDF, falhar, ou passar do teto do doc do Firestore (~1MB).
+ */
+export async function renderPdfCover(blob: Blob, mimeType: string): Promise<string | null> {
+	if (!mimeType.includes('pdf')) return null;
+	try {
+		const pdf = await getPdf(blob);
+		const page = await pdf.getPage(1);
+		const base = page.getViewport({ scale: 1 });
+		const vp = page.getViewport({ scale: 300 / base.width });
+		const canvas = document.createElement('canvas');
+		canvas.width = vp.width;
+		canvas.height = vp.height;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+		await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
+		const url = canvas.toDataURL('image/jpeg', 0.72);
+		return url.length > 900_000 ? null : url;
+	} catch {
+		return null;
+	}
+}
+
+export async function extractDoc(blob: Blob, mimeType: string): Promise<string[][]> {
+	if (!mimeType.includes('pdf')) return paginateText((await blob.text()).split(/\r?\n/));
+
+	const pdf = await getPdf(blob);
 	const pages: string[][] = [];
 	for (let i = 1; i <= pdf.numPages; i++) {
 		const page = await pdf.getPage(i);

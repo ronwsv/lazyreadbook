@@ -46,3 +46,8 @@ export function coverArt(title: string): string {
 		`<rect width="300" height="400" fill="${bg}"/>${art}</svg>`;
 	return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
+
+/** Capa a exibir: a real (1ª pág. do PDF) se houver, senão a arte gerada do título. */
+export function bookCover(book: { title: string; coverImage?: string }): string {
+	return book.coverImage || coverArt(book.title);
+}

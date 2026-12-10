@@ -1,6 +1,7 @@
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase/config';
 import type { User } from 'firebase/auth';
+import { renderPdfCover } from './extract';
 
 // Arquivos (PDF/TXT) ficam no navegador via IndexedDB; o Firestore guarda só a ficha.
 // Na Fase 2 o upload passa a ir para o servidor próprio (ver PRD §Reuso de código).
@@ -44,6 +45,7 @@ async function sha256(file: File): Promise<string> {
 export async function uploadBook(user: User, file: File): Promise<string> {
 	const bookId = crypto.randomUUID();
 	await tx('readwrite', (s) => s.put(file, bookId));
+	const cover = await renderPdfCover(file, file.type); // 1ª pág. do PDF como capa real
 	await setDoc(doc(db, 'books', bookId), {
 		ownerId: user.uid,
 		title: file.name.replace(/\.(pdf|txt)$/i, ''),
@@ -51,7 +53,8 @@ export async function uploadBook(user: User, file: File): Promise<string> {
 		mimeType: file.type,
 		fileSize: file.size,
 		contentHash: await sha256(file),
-		createdAt: serverTimestamp()
+		createdAt: serverTimestamp(),
+		...(cover ? { coverImage: cover } : {}) // omitido se falhar: undefined quebra o setDoc
 	});
 	return bookId;
 }

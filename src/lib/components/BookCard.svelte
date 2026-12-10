@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { Book } from '#lib/types';
-	import { coverArt } from '#lib/coverArt';
+	import { bookCover } from '#lib/coverArt';
 
 	let { book, pct = null }: { book: Book; pct?: number | null } = $props();
-	const art = $derived(coverArt(book.title));
+	const art = $derived(bookCover(book));
 	const kind = $derived(book.mimeType.includes('pdf') ? 'PDF' : 'TXT');
 </script>
 

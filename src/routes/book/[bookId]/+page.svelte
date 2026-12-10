@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { getBook, getProgress, deleteBook } from '#lib/firebase/firestore';
 	import { currentUser } from '#lib/stores/user';
-	import { coverArt } from '#lib/coverArt';
+	import { bookCover } from '#lib/coverArt';
 	import VoiceSetup from '#lib/components/VoiceSetup.svelte';
 	import type { Book } from '#lib/types';
 
@@ -57,7 +57,7 @@
 	<p>Livro não encontrado. <a href="/">Voltar à biblioteca</a></p>
 {:else}
 	<section class="details">
-		<div class="cover"><img src={coverArt(book.title)} alt="" /></div>
+		<div class="cover"><img src={bookCover(book)} alt="" /></div>
 
 		<div class="info">
 			<h1>{book.title}</h1>
