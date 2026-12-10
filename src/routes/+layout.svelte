@@ -58,5 +58,7 @@
 	}
 	main {
 		padding: 1.5rem;
+		max-width: 1100px;
+		margin: 0 auto;
 	}
 </style>
