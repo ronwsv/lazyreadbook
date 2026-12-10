@@ -56,8 +56,6 @@
 {:else if !book}
 	<p>Livro não encontrado. <a href="/">Voltar à biblioteca</a></p>
 {:else}
-	<a class="back" href="/">← Biblioteca</a>
-
 	<section class="details">
 		<div class="cover"><img src={coverArt(book.title)} alt="" /></div>
 
@@ -90,12 +88,6 @@
 {/if}
 
 <style>
-	.back {
-		display: inline-block;
-		margin-bottom: 1rem;
-		text-decoration: none;
-		font-size: 0.9rem;
-	}
 	.details {
 		display: flex;
 		gap: 1.5rem;

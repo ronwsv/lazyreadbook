@@ -5,7 +5,6 @@
 	import { goto } from '$app/navigation';
 	import { currentUser, authReady } from '#lib/stores/user';
 	import { importOpen } from '#lib/stores/ui';
-	import { logout } from '#lib/firebase/auth';
 
 	let { children } = $props();
 
@@ -14,6 +13,11 @@
 		importOpen.set(true);
 		if (page.url.pathname !== '/') goto('/');
 	}
+
+	// contexto de livro: /book/[id] e /reader/[id] compartilham o param bookId
+	const bookId = $derived(page.params.bookId ?? '');
+	const inBook = $derived(page.url.pathname.startsWith('/book') && !!bookId);
+	const inReader = $derived(page.url.pathname.startsWith('/reader') && !!bookId);
 
 	// Guarda de rota: sem usuário autenticado, manda para /login (exceto na própria /login).
 	$effect(() => {
@@ -50,9 +54,6 @@
 				class:active={page.url.pathname.startsWith('/leitura') ||
 					page.url.pathname.startsWith('/reader')}>Leitura Ativa</a
 			>
-			<a href="/vozes" class="tab" class:active={page.url.pathname.startsWith('/vozes')}>
-				Vozes & Áudio
-			</a>
 		</nav>
 
 		<div class="right">
@@ -63,10 +64,25 @@
 				</svg>
 				Importar Texto
 			</button>
-			<button class="signout" onclick={logout}>Sair</button>
+			<a href="/perfil" class="profile-link" class:active={page.url.pathname.startsWith('/perfil')} title="Minha conta">
+				{#if $currentUser.photoURL}
+					<img src={$currentUser.photoURL} alt="" referrerpolicy="no-referrer" />
+				{:else}
+					<span class="pfallback">{($currentUser.displayName || $currentUser.email || '?').charAt(0).toUpperCase()}</span>
+				{/if}
+			</a>
 		</div>
 	{/if}
 </header>
+
+{#if $currentUser && (inBook || inReader)}
+	<div class="context">
+		<a href="/" class="crumb">‹ Acervo</a>
+		<span class="sep" aria-hidden="true">/</span>
+		<a href={`/book/${bookId}`} class="seg" class:active={inBook}>Detalhes</a>
+		<a href={`/reader/${bookId}`} class="seg" class:active={inReader}>Ouvir</a>
+	</div>
+{/if}
 
 <main>
 	{@render children()}
@@ -153,16 +169,66 @@
 	.import:hover {
 		background: #27356b;
 	}
-	.signout {
-		padding: 0.4rem 0.8rem;
-		border: 0;
-		background: transparent;
-		color: var(--muted);
-		font-size: 0.85rem;
-		cursor: pointer;
+	.profile-link {
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border-radius: 50%;
+		overflow: hidden;
+		border: 2px solid transparent;
 	}
-	.signout:hover {
+	.profile-link.active {
+		border-color: var(--accent);
+	}
+	.profile-link img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.pfallback {
+		display: grid;
+		place-items: center;
+		width: 100%;
+		height: 100%;
+		background: var(--accent);
+		color: #fff;
+		font-size: 0.95rem;
+		font-weight: 600;
+	}
+	/* barra de contexto do livro (consolida os "voltar" das páginas) */
+	.context {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.55rem 1.5rem;
+		max-width: 1100px;
+		margin: 0 auto;
+		font-size: 0.9rem;
+	}
+	.context .crumb {
+		text-decoration: none;
+		color: var(--muted);
+	}
+	.context .crumb:hover {
 		color: var(--accent);
+	}
+	.context .sep {
+		color: var(--border);
+	}
+	.context .seg {
+		padding: 0.3rem 0.85rem;
+		border-radius: 999px;
+		text-decoration: none;
+		color: var(--muted);
+	}
+	.context .seg:hover {
+		color: var(--accent);
+	}
+	.context .seg.active {
+		background: var(--accent-soft);
+		color: var(--text);
+		font-weight: 600;
 	}
 	main {
 		padding: 1.5rem;
