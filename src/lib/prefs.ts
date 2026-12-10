@@ -2,7 +2,13 @@
 // tem aquela voz, então localStorage é o lugar certo — não sincroniza entre aparelhos).
 const KEY = 'lazybook:prefs';
 
-export type Prefs = { engine?: string; voiceURI?: string; kokoroVoice?: string; rate?: number };
+export type Prefs = {
+	engine?: string;
+	voiceURI?: string;
+	kokoroVoice?: string;
+	serverVoice?: string;
+	rate?: number;
+};
 
 export function loadPrefs(): Prefs {
 	try {
