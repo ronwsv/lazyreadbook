@@ -7,6 +7,7 @@ O cache por hash do conteúdo faz usuários que abrem o mesmo livro compartilhar
 o áudio já gerado (dedup — ver PRD §16).
 """
 import asyncio
+import logging
 import os
 from pathlib import Path
 
@@ -63,9 +64,14 @@ def verify(authorization: str | None):
 
         if _greq is None:
             _greq = grequests.Request()
-        if not id_token.verify_firebase_token(token, _greq, audience=PROJECT):
-            raise ValueError("sem claims")
-    except Exception:
+        # verify_firebase_token lança em caso de falha (assinatura, aud, exp/iat);
+        # clock_skew tolera pequeno desvio de relógio entre VPS e Google.
+        id_token.verify_firebase_token(
+            token, _greq, audience=PROJECT, clock_skew_in_seconds=10
+        )
+    except Exception as e:
+        # loga a causa real (antes era engolida) — aparece em `journalctl -u lazytts`
+        logging.getLogger("uvicorn.error").warning("verify token falhou: %r", e)
         raise HTTPException(status_code=401, detail="token inválido")
 
 
