@@ -152,7 +152,7 @@
 			alive = false;
 			token++;
 			speechSynthesis.cancel();
-			kkStop();
+			audioStop();
 		};
 	});
 
@@ -236,7 +236,7 @@
 		token++;
 		playing = false;
 		speechSynthesis.cancel();
-		kkStop();
+		audioStop();
 		segIndex = 0;
 		currentGlobal = -1;
 		viewPage = 0;
@@ -267,7 +267,7 @@
 		token++;
 		playing = false;
 		speechSynthesis.cancel();
-		kkStop();
+		audioStop();
 		segIndex = 0;
 		currentGlobal = -1;
 		viewPage = 0;
@@ -277,7 +277,7 @@
 	}
 
 	// --- motor por áudio gerado (servidor): buffer + grifo por duração ---
-	function kkStop() {
+	function audioStop() {
 		audioEl?.pause();
 		audioEl = null;
 		cancelAnimationFrame(rafId);
@@ -300,7 +300,7 @@
 		}
 	}
 
-	function kkTick() {
+	function audioTick() {
 		if (!audioEl) return;
 		const t = audioEl.currentTime;
 		let g = currentGlobal;
@@ -309,14 +309,14 @@
 			else break;
 		}
 		currentGlobal = g;
-		if (!audioEl.paused && !audioEl.ended) rafId = requestAnimationFrame(kkTick);
+		if (!audioEl.paused && !audioEl.ended) rafId = requestAnimationFrame(audioTick);
 	}
 
 	async function audioResumeOrStart() {
 		// retoma a frase atual de onde pausou
 		if (audioEl && audioEl.paused && !audioEl.ended && audioEl.currentTime > 0) {
 			await audioEl.play();
-			rafId = requestAnimationFrame(kkTick);
+			rafId = requestAnimationFrame(audioTick);
 			return;
 		}
 		gen = (t) => synthesizeRemote(t, serverVoice, rate, async () => $currentUser?.getIdToken());
@@ -359,7 +359,7 @@
 			if (playing) playChunk();
 		};
 		await el.play();
-		rafId = requestAnimationFrame(kkTick);
+		rafId = requestAnimationFrame(audioTick);
 	}
 </script>
 
