@@ -8,7 +8,8 @@ import {
 	getDoc,
 	deleteDoc,
 	setDoc,
-	serverTimestamp
+	serverTimestamp,
+	type Timestamp
 } from 'firebase/firestore';
 import { db } from './config';
 import { deleteFile } from '#lib/files';
@@ -40,6 +41,11 @@ export async function saveHeaders(bookId: string, skipKeys: string[]): Promise<v
 	await setDoc(doc(db, 'books', bookId), { skipHeaders: skipKeys }, { merge: true });
 }
 
+/** Grava o total de palavras do livro (denominador da % de progresso na home). */
+export async function saveTotalWords(bookId: string, total: number): Promise<void> {
+	await setDoc(doc(db, 'books', bookId), { totalWords: total }, { merge: true });
+}
+
 /** Salva a posição de leitura em books/{bookId}/progress/{uid}. */
 export async function saveProgress(
 	bookId: string,
@@ -58,9 +64,13 @@ export async function saveProgress(
 export async function getProgress(
 	bookId: string,
 	uid: string
-): Promise<{ wordIndex: number; paragraphIndex: number } | null> {
+): Promise<{ wordIndex: number; paragraphIndex: number; updatedAt: Timestamp | null } | null> {
 	const snap = await getDoc(doc(db, 'books', bookId, 'progress', uid));
 	if (!snap.exists()) return null;
 	const d = snap.data();
-	return { wordIndex: d.wordIndex ?? 0, paragraphIndex: d.paragraphIndex ?? 0 };
+	return {
+		wordIndex: d.wordIndex ?? 0,
+		paragraphIndex: d.paragraphIndex ?? 0,
+		updatedAt: d.updatedAt ?? null
+	};
 }

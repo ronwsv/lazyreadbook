@@ -12,4 +12,5 @@ export interface Book {
 	contentHash: string;
 	createdAt: Timestamp | null;
 	skipHeaders?: string[]; // lineKeys de cabeçalho/rodapé que o usuário escolheu pular (undefined = nunca escolheu)
+	totalWords?: number; // nº de palavras após extração; gravado pelo leitor, usado para a % na home
 }

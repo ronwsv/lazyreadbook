@@ -10,7 +10,7 @@
 		type Word,
 		type Repeated
 	} from '#lib/extract';
-	import { getProgress, saveProgress, saveHeaders } from '#lib/firebase/firestore';
+	import { getProgress, saveProgress, saveHeaders, saveTotalWords } from '#lib/firebase/firestore';
 	import { currentUser } from '#lib/stores/user';
 	import { loadKokoro, synthesize, wordBounds } from '#lib/kokoro';
 	import { loadPrefs, savePrefs } from '#lib/prefs';
@@ -125,6 +125,9 @@
 					loading = false;
 					return;
 				}
+				// grava o total de palavras no livro (denominador da % na home), se mudou
+				const tw = chunks.length ? chunks[chunks.length - 1].words.at(-1)!.global + 1 : 0;
+				if (tw && book.totalWords !== tw) saveTotalWords(book.id, tw).catch(() => {});
 				const prog = uid ? await getProgress(book.id, uid) : null;
 				if (alive && prog) {
 					segIndex = Math.min(prog.paragraphIndex, chunks.length - 1);
