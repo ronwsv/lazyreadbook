@@ -162,19 +162,22 @@
 	// token invalida o onend de utterances canceladas (cancel também dispara onend).
 	let token = 0;
 
-	function speakCurrent() {
-		if (segIndex >= chunks.length) {
-			playing = false;
-			return;
-		}
-		const myToken = ++token;
-		const seg = chunks[segIndex];
+	// Fluidez: mantém algumas frases já na fila do speechSynthesis, que as toca
+	// back-to-back sem gap. Frases curtas (evitam o corte do Chrome) + sem silêncio.
+	const LOOKAHEAD = 2; // frases enfileiradas à frente da que toca
+	let queuedTo = -1; // último índice já enfileirado
+
+	function enqueue(j: number, myToken: number) {
+		const seg = chunks[j];
 		const u = new SpeechSynthesisUtterance(seg.text);
 		u.lang = voice?.lang ?? 'pt-BR';
 		u.rate = rate;
 		if (voice) u.voice = voice;
+		u.onstart = () => {
+			if (myToken === token) segIndex = j; // a que está tocando (move a página exibida)
+		};
 		u.onboundary = (e) => {
-			if (e.name && e.name !== 'word') return;
+			if (myToken !== token || (e.name && e.name !== 'word')) return;
 			let g = seg.firstGlobal;
 			for (const w of seg.words) {
 				if (w.start <= e.charIndex) g = w.global;
@@ -183,12 +186,24 @@
 			currentGlobal = g;
 		};
 		u.onend = () => {
-			if (myToken !== token) return; // foi cancelada
-			if (uid) saveProgress(book.id, uid, currentGlobal, segIndex).catch(() => {});
-			segIndex++;
-			if (playing) speakCurrent();
+			if (myToken !== token) return; // fila cancelada
+			if (uid) saveProgress(book.id, uid, currentGlobal, j).catch(() => {});
+			if (!playing) return;
+			if (queuedTo + 1 < chunks.length) enqueue(++queuedTo, myToken); // reabastece a fila
+			else if (j === chunks.length - 1) playing = false; // fim do livro
 		};
 		speechSynthesis.speak(u);
+	}
+
+	function speakCurrent() {
+		if (segIndex >= chunks.length) {
+			playing = false;
+			return;
+		}
+		const myToken = ++token;
+		queuedTo = segIndex - 1;
+		const upto = Math.min(chunks.length - 1, segIndex + LOOKAHEAD);
+		while (queuedTo < upto) enqueue(++queuedTo, myToken);
 	}
 
 	function play() {

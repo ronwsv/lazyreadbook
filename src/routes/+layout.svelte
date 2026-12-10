@@ -277,6 +277,9 @@
 		.tabs {
 			display: none;
 		}
+		.right {
+			margin-left: auto; /* sem a pílula central, encosta os ícones na direita */
+		}
 		.import {
 			padding: 0.5rem;
 		}
