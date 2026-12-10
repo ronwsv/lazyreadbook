@@ -24,24 +24,29 @@ uvicorn main:app --host 0.0.0.0 --port 8080
 
 Teste: `curl -X POST localhost:8080/tts -H 'content-type: application/json' -d '{"text":"Olá, tudo bem?","voice":"pf_dora"}' --output teste.wav`
 
-## Deploy na VPS Hostinger (Ubuntu, 8 GB, CPU)
+## Deploy na VPS Hostinger (Ubuntu, 8 GB, CPU) — turnkey com HTTPS
 
-1. **Serviço** com systemd (`/etc/systemd/system/lazytts.service`):
-   ```ini
-   [Service]
-   WorkingDirectory=/opt/lazytts/server
-   Environment=TTS_ALLOW_ORIGIN=https://lazyreadbook-d3991.web.app
-   Environment=TTS_CONCURRENCY=2
-   Environment=FIREBASE_PROJECT_ID=lazyreadbook-d3991
-   ExecStart=/opt/lazytts/server/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8080
-   Restart=always
-   User=www-data
-   [Install]
-   WantedBy=multi-user.target
-   ```
-   `sudo systemctl enable --now lazytts`
-2. **Nginx** como proxy reverso com TLS (Let's Encrypt), num subdomínio ex. `tts.seudominio.com` → `proxy_pass http://127.0.0.1:8080;`. Precisa de HTTPS: o app está em HTTPS e o navegador bloqueia chamada a HTTP (mixed content).
-3. No app, defina `VITE_TTS_URL=https://tts.seudominio.com` no `.env` e refaça o build/deploy.
+O app está em HTTPS; o navegador bloqueia chamar HTTP (mixed content). Por isso o
+servidor **precisa** de HTTPS. O caminho mais simples é o **Caddy**, que emite e
+renova o certificado Let's Encrypt sozinho. Tudo está em `server/deploy/`.
+
+**Pré-requisito:** um subdomínio (ex. `tts.seudominio.com`) com registro **A**
+apontando para o **IP da VPS**. Sem DNS resolvendo, o certificado não é emitido.
+
+```bash
+# na VPS, como root:
+sudo git clone <URL_DO_REPO> /opt/lazytts
+sudo bash /opt/lazytts/server/deploy/setup.sh tts.seudominio.com
+# testa:
+curl https://tts.seudominio.com/health
+```
+
+O `setup.sh` (idempotente) instala pacotes, cria o venv, baixa o modelo, sobe o
+serviço systemd (`lazytts`) e configura o Caddy. Arquivos: `deploy/lazytts.service`,
+`deploy/Caddyfile`, `deploy/setup.sh`.
+
+Depois, **no app**: `VITE_TTS_URL=https://tts.seudominio.com` no `.env` e refaça
+`npm run build` + deploy do hosting.
 
 ## Variáveis de ambiente
 

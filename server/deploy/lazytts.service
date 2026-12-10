@@ -1,0 +1,17 @@
+[Unit]
+Description=Lazy Book TTS (Kokoro/CPU)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/lazytts/server
+# Restrinja o CORS à origem do app; exija o token do Firebase (anti-abuso).
+Environment=TTS_ALLOW_ORIGIN=https://lazyreadbook-d3991.web.app
+Environment=TTS_CONCURRENCY=2
+Environment=FIREBASE_PROJECT_ID=lazyreadbook-d3991
+ExecStart=/opt/lazytts/server/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8080
+Restart=always
+RestartSec=3
+User=www-data
+
+[Install]
+WantedBy=multi-user.target

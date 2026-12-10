@@ -1,0 +1,6 @@
+# HTTPS automático (Let's Encrypt) + proxy reverso para o servidor TTS local.
+# O setup.sh substitui tts.seu-dominio.com pelo domínio informado.
+# Precisa de um domínio/subdomínio com registro A apontando para o IP da VPS.
+tts.seu-dominio.com {
+	reverse_proxy 127.0.0.1:8080
+}
