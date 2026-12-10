@@ -26,6 +26,22 @@ export async function listBooks(uid: string): Promise<Book[]> {
 	return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Book);
 }
 
+/** Id do livro lido mais recentemente (leitura já iniciada), ou null. */
+export async function findLastRead(uid: string): Promise<string | null> {
+	const books = await listBooks(uid);
+	const progs = await Promise.all(
+		books.map((b) =>
+			getProgress(b.id, uid)
+				.then((p) => ({ id: b.id, p }))
+				.catch(() => ({ id: b.id, p: null }))
+		)
+	);
+	const read = progs
+		.filter((x) => x.p && x.p.wordIndex > 0)
+		.sort((a, z) => (z.p!.updatedAt?.toMillis() ?? 0) - (a.p!.updatedAt?.toMillis() ?? 0));
+	return read[0]?.id ?? null;
+}
+
 export async function getBook(id: string): Promise<Book | null> {
 	const snap = await getDoc(doc(db, 'books', id));
 	return snap.exists() ? ({ id: snap.id, ...snap.data() } as Book) : null;

@@ -44,8 +44,15 @@
 	{#if $currentUser}
 		<nav class="tabs">
 			<a href="/" class="tab" class:active={page.url.pathname === '/'}>Acervo</a>
-			<span class="tab disabled" title="Em breve">Leitura Ativa</span>
-			<span class="tab disabled" title="Em breve">Vozes & Áudio</span>
+			<a
+				href="/leitura"
+				class="tab"
+				class:active={page.url.pathname.startsWith('/leitura') ||
+					page.url.pathname.startsWith('/reader')}>Leitura Ativa</a
+			>
+			<a href="/vozes" class="tab" class:active={page.url.pathname.startsWith('/vozes')}>
+				Vozes & Áudio
+			</a>
 		</nav>
 
 		<div class="right">
@@ -123,9 +130,6 @@
 		color: var(--text);
 		font-weight: 600;
 		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-	}
-	.tab.disabled {
-		cursor: default;
 	}
 	.right {
 		display: flex;
