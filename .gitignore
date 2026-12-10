@@ -28,3 +28,10 @@ vite.config.ts.timestamp-*
 
 # Cache de deploy do Firebase
 .firebase/
+
+# Servidor TTS: venv, modelo, cache (locais, nunca versionar)
+server/.venv/
+server/__pycache__/
+server/cache/
+server/*.onnx
+server/*.bin
