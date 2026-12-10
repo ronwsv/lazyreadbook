@@ -270,6 +270,17 @@
 	}
 	.setup select {
 		max-width: 16rem;
+		padding: 0.45rem 0.7rem;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface);
+		color: var(--text);
+		font-size: 0.9rem;
+		cursor: pointer;
+	}
+	.setup select:focus {
+		outline: none;
+		border-color: var(--accent);
 	}
 	.note {
 		margin-top: 1.5rem;
