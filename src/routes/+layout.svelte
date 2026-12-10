@@ -58,11 +58,11 @@
 
 		<div class="right">
 			<button class="import" onclick={openImport}>
-				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+	<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
 					<path d="M12 3v12m0 0 4-4m-4 4-4-4" />
 					<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
 				</svg>
-				Importar Texto
+				<span class="label">Importar Texto</span>
 			</button>
 			<a href="/perfil" class="profile-link" class:active={page.url.pathname.startsWith('/perfil')} title="Minha conta">
 				{#if $currentUser.photoURL}
@@ -87,6 +87,35 @@
 <main>
 	{@render children()}
 </main>
+
+{#if $currentUser}
+	<nav class="bottomnav">
+		<a href="/" class:active={page.url.pathname === '/'}>
+			<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7">
+				<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2z" />
+			</svg>
+			<span>Biblioteca</span>
+		</a>
+		<a
+			href="/leitura"
+			class:active={page.url.pathname.startsWith('/leitura') || page.url.pathname.startsWith('/reader')}
+		>
+			<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7">
+				<path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+				<rect x="3" y="14" width="4" height="6" rx="1" />
+				<rect x="17" y="14" width="4" height="6" rx="1" />
+			</svg>
+			<span>Leitor</span>
+		</a>
+		<a href="/perfil" class:active={page.url.pathname.startsWith('/perfil')}>
+			<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7">
+				<circle cx="12" cy="8" r="4" />
+				<path d="M4 21a8 8 0 0 1 16 0" />
+			</svg>
+			<span>Perfil</span>
+		</a>
+	</nav>
+{/if}
 
 <style>
 	header {
@@ -234,5 +263,56 @@
 		padding: 1.5rem;
 		max-width: 1100px;
 		margin: 0 auto;
+	}
+
+	/* barra de navegação inferior: só no mobile */
+	.bottomnav {
+		display: none;
+	}
+
+	@media (max-width: 640px) {
+		header {
+			padding: 0.6rem 1rem;
+		}
+		.tabs {
+			display: none;
+		}
+		.import {
+			padding: 0.5rem;
+		}
+		.import .label {
+			display: none;
+		}
+		main {
+			padding: 1rem 1rem 5rem; /* espaço para a barra inferior fixa */
+		}
+		.context {
+			padding: 0.5rem 1rem;
+		}
+		.bottomnav {
+			position: fixed;
+			bottom: 0;
+			left: 0;
+			right: 0;
+			z-index: 10;
+			display: flex;
+			justify-content: space-around;
+			background: var(--surface);
+			border-top: 1px solid var(--border);
+			padding: 0.4rem 0 calc(0.4rem + env(safe-area-inset-bottom));
+		}
+		.bottomnav a {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 0.15rem;
+			padding: 0.25rem 0.75rem;
+			text-decoration: none;
+			color: var(--muted);
+			font-size: 0.7rem;
+		}
+		.bottomnav a.active {
+			color: var(--accent);
+		}
 	}
 </style>
