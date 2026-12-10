@@ -3,4 +3,4 @@ uvicorn[standard]
 kokoro-onnx
 soundfile
 numpy
-google-auth
+google-auth[requests]
