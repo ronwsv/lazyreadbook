@@ -43,15 +43,28 @@ systemctl daemon-reload
 systemctl enable --now lazytts
 systemctl restart lazytts
 
-echo "== Caddy (HTTPS automático) =="
+echo "== Caddy: ANEXA o site (nunca sobrescreve o Caddyfile — pode haver outros sites) =="
 if ! command -v caddy >/dev/null 2>&1; then
 	curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
 	curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
 	apt-get update -y
 	apt-get install -y caddy
 fi
-sed "s/tts.seu-dominio.com/$DOMAIN/" "$SRV_DIR/deploy/Caddyfile" > /etc/caddy/Caddyfile
-systemctl reload caddy || systemctl restart caddy
+CADDYFILE=/etc/caddy/Caddyfile
+touch "$CADDYFILE"
+if grep -qF "$DOMAIN" "$CADDYFILE"; then
+	echo "  já há um bloco para $DOMAIN — Caddyfile intacto."
+else
+	cp -a "$CADDYFILE" "$CADDYFILE.bak.$(date +%s)"   # backup antes de mexer
+	{ echo; sed "s/tts.seu-dominio.com/$DOMAIN/" "$SRV_DIR/deploy/Caddyfile"; } >> "$CADDYFILE"
+	# valida ANTES de aplicar; se inválido, restaura o backup e aborta sem recarregar
+	if ! caddy validate --adapter caddyfile --config "$CADDYFILE"; then
+		echo "  config inválida — restaurando backup e abortando (Caddy NÃO recarregado)."
+		cp -a "$(ls -t "$CADDYFILE".bak.* | head -1)" "$CADDYFILE"
+		exit 1
+	fi
+fi
+systemctl reload caddy   # reload é zero-downtime e rejeita config inválida (mantém a antiga no ar)
 
 echo
 echo "OK. Teste:  curl https://$DOMAIN/health"

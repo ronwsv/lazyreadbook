@@ -45,6 +45,11 @@ O `setup.sh` (idempotente) instala pacotes, cria o venv, baixa o modelo, sobe o
 serviço systemd (`lazytts`) e configura o Caddy. Arquivos: `deploy/lazytts.service`,
 `deploy/Caddyfile`, `deploy/setup.sh`.
 
+**Caddy compartilhado:** se a VPS já serve outros sites pelo Caddy, o script **anexa**
+o bloco deste domínio ao `/etc/caddy/Caddyfile` (com backup e `caddy validate` antes
+do reload) — **nunca** sobrescreve. Se a config ficar inválida, ele restaura o backup
+e aborta sem recarregar.
+
 Depois, **no app**: `VITE_TTS_URL=https://tts.seudominio.com` no `.env` e refaça
 `npm run build` + deploy do hosting.
 
