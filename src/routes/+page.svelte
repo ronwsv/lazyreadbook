@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { currentUser } from '#lib/stores/user';
 	import { listBooks, getProgress } from '#lib/firebase/firestore';
-	import { bookCover } from '#lib/cover';
+	import { coverArt } from '#lib/coverArt';
 	import FileUploader from '#lib/components/FileUploader.svelte';
 	import BookCard from '#lib/components/BookCard.svelte';
 	import type { Book } from '#lib/types';
@@ -75,12 +75,7 @@
 
 {#if cont}
 	<a class="hero" href={`/reader/${cont.book.id}`}>
-		<div class="hero-cover" style="background-image:{bookCover(cont.book.title)}">
-			<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="1.6">
-				<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2z" />
-				<path d="M4 19.5A1.5 1.5 0 0 1 5.5 18H20" />
-			</svg>
-		</div>
+		<div class="hero-cover"><img src={coverArt(cont.book.title)} alt="" /></div>
 		<div class="hero-body">
 			<span class="eyebrow">Continue de onde parou</span>
 			<h2>{cont.book.title}</h2>
@@ -158,11 +153,18 @@
 		border-color: var(--accent);
 	}
 	.hero-cover {
-		flex: 0 0 110px;
+		flex: 0 0 96px;
+		align-self: center;
+		aspect-ratio: 3 / 4;
 		border-radius: 10px;
-		background-size: cover;
-		display: grid;
-		place-items: center;
+		overflow: hidden;
+		box-shadow: 0 6px 16px rgba(30, 42, 86, 0.16);
+	}
+	.hero-cover img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
 	}
 	.hero-body {
 		display: flex;

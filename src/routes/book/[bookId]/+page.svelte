@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { getBook, getProgress, deleteBook } from '#lib/firebase/firestore';
 	import { currentUser } from '#lib/stores/user';
-	import { bookCover } from '#lib/cover';
+	import { coverArt } from '#lib/coverArt';
 	import { loadPrefs, savePrefs } from '#lib/prefs';
 	import { listVoices } from '#lib/voices';
 	import { KOKORO_VOICES } from '#lib/kokoro';
@@ -84,12 +84,7 @@
 	<a class="back" href="/">← Biblioteca</a>
 
 	<section class="details">
-		<div class="cover" style="background:{bookCover(book.title)}">
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-				<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H5.5A1.5 1.5 0 0 1 4 18.5z" />
-				<path d="M8 3v17" />
-			</svg>
-		</div>
+		<div class="cover"><img src={coverArt(book.title)} alt="" /></div>
 
 		<div class="info">
 			<h1>{book.title}</h1>
@@ -167,19 +162,16 @@
 	}
 	.cover {
 		flex: 0 0 180px;
-		height: 240px;
+		aspect-ratio: 3 / 4;
 		border-radius: 12px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		box-shadow: 0 6px 16px rgba(59, 91, 219, 0.18);
+		overflow: hidden;
+		box-shadow: 0 6px 16px rgba(30, 42, 86, 0.18);
 	}
-	.cover svg {
-		width: 3.5rem;
-		height: 3.5rem;
-		color: #fff;
-		opacity: 0.9;
-		filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.18));
+	.cover img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
 	}
 	.info {
 		flex: 1 1 260px;
